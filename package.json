@@ -12,8 +12,10 @@
     "format": "oxfmt"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "concurrently": "^10.0.7",
     "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

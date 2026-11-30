@@ -92,9 +92,15 @@ function LoginScreen({
                 : "text-[#5f789d]"
             }`}
           >
-            Sign Up
+            Customer Sign Up
           </button>
         </div>
+
+        {mode === "register" && (
+          <p className="mb-3 rounded-lg bg-[#f5f9ff] px-3 py-2 text-center text-[11px] font-medium text-[#456987]">
+            Only customers can sign up. Admin uses the single studio account.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit}>
           {mode === "register" && (

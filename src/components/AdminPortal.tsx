@@ -1522,7 +1522,6 @@ export function AdminPortal({
                 Role
                 <select name="role" className="form-input" defaultValue="staff">
                   <option value="staff">Staff</option>
-                  <option value="admin">Admin</option>
                 </select>
               </label>
               <div className="flex justify-end gap-2 pt-2">
