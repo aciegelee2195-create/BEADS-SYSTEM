@@ -376,6 +376,11 @@ export function Storefront({
     try {
       if (authMode === "login") {
         const res = await api.login(authEmail, authPassword)
+        if (res.user.role !== "customer") {
+          throw new Error(
+            "Admin and staff accounts must sign in on the Admin Portal.",
+          )
+        }
         onAuthSuccess(res.user, res.token)
       } else {
         const res = await api.register({

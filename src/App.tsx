@@ -1,10 +1,9 @@
 import { FormEvent, useEffect, useState } from "react"
 import { api, getStoredToken, setStoredToken } from "./api"
-import { AdminPortal } from "./components/AdminPortal"
 import { Storefront } from "./components/Storefront"
 import type { User } from "./types"
 
-function LoginScreen({
+function CustomerLoginScreen({
   onAuthSuccess,
   onGuestBrowse,
 }: {
@@ -31,6 +30,11 @@ function LoginScreen({
     try {
       if (mode === "login") {
         const res = await api.login(email, password)
+        if (res.user.role !== "customer") {
+          throw new Error(
+            "Admin and staff accounts must sign in on the separate Admin Portal.",
+          )
+        }
         onAuthSuccess(res.user, res.token)
       } else {
         const res = await api.register({
@@ -60,7 +64,7 @@ function LoginScreen({
           <img src="/assets/brand/minilikha-logo.png" alt="MiniLikha" />
         </div>
         <h1 id="login-heading">
-          {mode === "login" ? "MiniLikha Portal" : "Create Customer Account"}
+          {mode === "login" ? "MiniLikha Customer Shop" : "Create Customer Account"}
         </h1>
 
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#f5f9ff] p-1">
@@ -76,7 +80,7 @@ function LoginScreen({
                 : "text-[#5f789d]"
             }`}
           >
-            Sign In
+            Customer Sign In
           </button>
           <button
             type="button"
@@ -92,15 +96,9 @@ function LoginScreen({
                 : "text-[#5f789d]"
             }`}
           >
-            Customer Sign Up
+            Sign Up
           </button>
         </div>
-
-        {mode === "register" && (
-          <p className="mb-3 rounded-lg bg-[#f5f9ff] px-3 py-2 text-center text-[11px] font-medium text-[#456987]">
-            Only customers can sign up. Admin uses the single studio account.
-          </p>
-        )}
 
         <form onSubmit={handleSubmit}>
           {mode === "register" && (
@@ -201,7 +199,7 @@ function LoginScreen({
             {loading
               ? "Signing in..."
               : mode === "login"
-                ? "Sign in to Portal"
+                ? "Sign in to Shop"
                 : "Create Account & Shop"}
           </button>
         </form>
@@ -216,17 +214,17 @@ function LoginScreen({
               }}
               className="flex-1 rounded-lg border border-[#bed7ff] bg-[#f5f9ff] px-2.5 py-2 text-[11px] font-semibold text-[#152d5b] hover:bg-[#eaf3ff]"
             >
-              Demo Customer
+              Demo Customer (Amelia)
             </button>
             <button
               type="button"
               onClick={() => {
-                setEmail("angel.lou.castro@minilikha.com")
-                setPassword("minilikha")
+                setEmail("sofia@minilikha.com")
+                setPassword("customer123")
               }}
-              className="flex-1 rounded-lg border border-[#bed7ff] bg-[#f5f9ff] px-2.5 py-2 text-[11px] font-semibold text-[#3447d8] hover:bg-[#eaf3ff]"
+              className="flex-1 rounded-lg border border-[#bed7ff] bg-[#f5f9ff] px-2.5 py-2 text-[11px] font-semibold text-[#152d5b] hover:bg-[#eaf3ff]"
             >
-              Demo Admin
+              Demo Customer (Sofia)
             </button>
           </div>
         )}
@@ -234,7 +232,7 @@ function LoginScreen({
         <button className="guest-link" type="button" onClick={onGuestBrowse}>
           Continue to shop as guest
         </button>
-        <p className="copyright">Copyright © 2026 MiniLikha Support</p>
+        <p className="copyright">Copyright © 2026 MiniLikha Handmade Beadwork</p>
       </section>
     </main>
   )
@@ -254,6 +252,10 @@ export default function App() {
     api
       .me()
       .then((res) => {
+        if (res.user.role !== "customer") {
+          setStoredToken("")
+          return
+        }
         setUser(res.user)
       })
       .catch(() => {
@@ -280,19 +282,9 @@ export default function App() {
     return (
       <main className="login-page">
         <p className="text-sm font-semibold text-[#152d5b]">
-          Loading MiniLikha...
+          Loading MiniLikha Shop...
         </p>
       </main>
-    )
-  }
-
-  if (user && (user.role === "admin" || user.role === "staff")) {
-    return (
-      <AdminPortal
-        user={user}
-        onUserUpdate={setUser}
-        onSignOut={handleSignOut}
-      />
     )
   }
 
@@ -307,7 +299,7 @@ export default function App() {
   }
 
   return (
-    <LoginScreen
+    <CustomerLoginScreen
       onAuthSuccess={handleAuthSuccess}
       onGuestBrowse={() => setGuestMode(true)}
     />

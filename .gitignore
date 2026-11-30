@@ -3,6 +3,7 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
 server/*.db*
 .vite/
 vite.config.*.timestamp-*
@@ -20,3 +21,4 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+/admin-portal/
