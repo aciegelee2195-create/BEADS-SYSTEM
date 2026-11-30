@@ -1,0 +1,10 @@
+{
+  "description": "Efficiently manage and organize your bead inventory with this intuitive system designed for crafters and jewelry makers, enhancing productivity and creativity.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
