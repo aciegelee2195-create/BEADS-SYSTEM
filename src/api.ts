@@ -1,23 +1,52 @@
 import type {
+  CustomerSummary,
+  DashboardData,
   Order,
+  OrderStatus,
   PaymentMethod,
+  PaymentStatus,
   Product,
   ShippingMethod,
   User,
 } from "./types"
 
-const TOKEN_KEY = "minilikha_customer_token"
+const CUSTOMER_TOKEN_KEY = "minilikha_customer_token"
+const ADMIN_TOKEN_KEY = "minilikha_admin_token"
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "")
 
-export function getStoredToken(): string {
-  return localStorage.getItem(TOKEN_KEY) || ""
+export function isAdminRoute(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    (window.location.pathname === "/admin" ||
+      window.location.pathname.startsWith("/admin/"))
+  )
 }
 
-export function setStoredToken(token: string) {
+function activeTokenKey(): string {
+  return isAdminRoute() ? ADMIN_TOKEN_KEY : CUSTOMER_TOKEN_KEY
+}
+
+export function getStoredToken(scope?: "admin" | "customer"): string {
+  const key =
+    scope === "admin"
+      ? ADMIN_TOKEN_KEY
+      : scope === "customer"
+        ? CUSTOMER_TOKEN_KEY
+        : activeTokenKey()
+  return localStorage.getItem(key) || ""
+}
+
+export function setStoredToken(token: string, scope?: "admin" | "customer") {
+  const key =
+    scope === "admin"
+      ? ADMIN_TOKEN_KEY
+      : scope === "customer"
+        ? CUSTOMER_TOKEN_KEY
+        : activeTokenKey()
   if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
+    localStorage.setItem(key, token)
   } else {
-    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(key)
   }
 }
 
@@ -75,6 +104,24 @@ export const api = {
 
   getProducts: () => request<{ products: Product[] }>("/api/products"),
 
+  createProduct: (payload: Partial<Product>) =>
+    request<{ product: Product }>("/api/products", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateProduct: (id: number, payload: Partial<Product>) =>
+    request<{ product: Product }>(`/api/products/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteProduct: (id: number) =>
+    request<{ deleted?: boolean; archived?: boolean; message?: string }>(
+      `/api/products/${id}`,
+      { method: "DELETE" },
+    ),
+
   placeOrder: (payload: {
     items: { productId: number; quantity: number }[]
     customer_name: string
@@ -101,4 +148,40 @@ export const api = {
     }),
 
   getMyOrders: () => request<{ orders: Order[] }>("/api/orders/my"),
+
+  getAllOrders: () => request<{ orders: Order[] }>("/api/orders"),
+
+  updateOrderStatus: (
+    id: number,
+    payload: {
+      order_status?: OrderStatus
+      payment_status?: PaymentStatus
+      tracking_number?: string
+      admin_notes?: string
+    },
+  ) =>
+    request<{ order: Order }>(`/api/orders/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  getAdminDashboard: () =>
+    request<DashboardData>("/api/admin/dashboard"),
+
+  getAdminCustomers: () =>
+    request<{ customers: CustomerSummary[] }>("/api/admin/customers"),
+
+  getAdminUsers: () =>
+    request<{ users: User[] }>("/api/admin/users"),
+
+  createAdminUser: (payload: {
+    name: string
+    email: string
+    password?: string
+    role: string
+  }) =>
+    request<{ user: User }>("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 }

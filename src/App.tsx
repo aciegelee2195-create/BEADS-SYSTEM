@@ -1,8 +1,12 @@
 import { FormEvent, useEffect, useState } from "react"
-import { api, getStoredToken, setStoredToken } from "./api"
+import { api, getStoredToken, isAdminRoute, setStoredToken } from "./api"
+import { AdminPortal } from "./components/AdminPortal"
 import { Storefront } from "./components/Storefront"
 import type { User } from "./types"
 
+/* ============================================================================
+   1. CUSTOMER LOGIN / SIGN-UP PAGE ("/")
+   ============================================================================ */
 function CustomerLoginScreen({
   onAuthSuccess,
   onGuestBrowse,
@@ -32,7 +36,7 @@ function CustomerLoginScreen({
         const res = await api.login(email, password)
         if (res.user.role !== "customer") {
           throw new Error(
-            "Admin and staff accounts must sign in on the separate Admin Portal.",
+            "Admin and staff accounts must sign in on the Admin Login page (/admin).",
           )
         }
         onAuthSuccess(res.user, res.token)
@@ -238,13 +242,197 @@ function CustomerLoginScreen({
   )
 }
 
-export default function App() {
+/* ============================================================================
+   2. SEPARATE ADMIN LOGIN PAGE ("/admin")
+   ============================================================================ */
+function AdminLoginScreen({
+  onAuthSuccess,
+}: {
+  onAuthSuccess: (user: User, token: string) => void
+}) {
+  const [email, setEmail] = useState("angel.lou.castro@minilikha.com")
+  const [password, setPassword] = useState("minilikha")
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError("")
+    setLoading(true)
+    try {
+      const res = await api.login(email, password)
+      if (res.user.role !== "admin" && res.user.role !== "staff") {
+        throw new Error(
+          "Access denied. Customer accounts must sign in on the Customer Shop (/).",
+        )
+      }
+      onAuthSuccess(res.user, res.token)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="admin-login-page">
+      <section className="admin-login-card" aria-labelledby="admin-login-heading">
+        <div className="mb-4 flex justify-center">
+          <img
+            src="/assets/brand/minilikha-logo.png"
+            alt="MiniLikha"
+            className="h-auto w-44"
+          />
+        </div>
+        <div className="mb-6 text-center">
+          <span className="inline-block rounded-full bg-[#e2f4fd] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#125fc4]">
+            Beads Organization System
+          </span>
+          <h1
+            id="admin-login-heading"
+            className="mt-2.5 text-lg font-bold text-[#1d3b58]"
+          >
+            Admin & Staff Sign In
+          </h1>
+          <p className="mt-1 text-xs text-[#5d809e]">
+            Authorized studio account only. No public sign-up.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#284e70]">
+            Admin Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="angel.lou.castro@minilikha.com"
+              className="h-12 rounded-xl border border-[#b9d9eb] bg-[#f4fbff] px-3.5 text-sm text-[#1d3b58] outline-none focus:border-[#1689f4] focus:ring-2 focus:ring-[#1689f4]/20"
+              required
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#284e70]">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="h-12 rounded-xl border border-[#b9d9eb] bg-[#f4fbff] px-3.5 text-sm text-[#1d3b58] outline-none focus:border-[#1689f4] focus:ring-2 focus:ring-[#1689f4]/20"
+              required
+            />
+          </label>
+
+          {error && (
+            <p
+              className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-1 flex h-12 w-full items-center justify-center rounded-xl bg-[#1689f4] text-sm font-bold text-white shadow-lg shadow-[#1689f4]/25 transition hover:bg-[#125fc4] disabled:opacity-60"
+          >
+            {loading ? "Signing in..." : "Sign in to Admin Portal"}
+          </button>
+        </form>
+
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => {
+              setEmail("angel.lou.castro@minilikha.com")
+              setPassword("minilikha")
+            }}
+            className="w-full rounded-lg border border-[#cfe6f3] bg-[#f4fbff] py-2 text-[11px] font-semibold text-[#125fc4] hover:bg-[#e2f4fd]"
+          >
+            Fill Studio Admin Account
+          </button>
+        </div>
+
+        <p className="mt-5 text-center text-[11px] text-[#7898b2]">
+          Copyright © 2026 MiniLikha Studio Admin
+        </p>
+      </section>
+    </main>
+  )
+}
+
+/* ============================================================================
+   ROOT ROUTER: "/admin" -> Admin Portal | "/" -> Customer Storefront
+   ============================================================================ */
+function AdminRouteApp() {
+  const [user, setUser] = useState<User | null>(null)
+  const [checkingSession, setCheckingSession] = useState(true)
+
+  useEffect(() => {
+    const token = getStoredToken("admin")
+    if (!token) {
+      setCheckingSession(false)
+      return
+    }
+    api
+      .me()
+      .then((res) => {
+        if (res.user.role !== "admin" && res.user.role !== "staff") {
+          setStoredToken("", "admin")
+          return
+        }
+        setUser(res.user)
+      })
+      .catch(() => {
+        setStoredToken("", "admin")
+      })
+      .finally(() => {
+        setCheckingSession(false)
+      })
+  }, [])
+
+  const handleAuthSuccess = (nextUser: User, token: string) => {
+    setStoredToken(token, "admin")
+    setUser(nextUser)
+  }
+
+  const handleSignOut = () => {
+    setStoredToken("", "admin")
+    setUser(null)
+  }
+
+  if (checkingSession) {
+    return (
+      <main className="admin-login-page">
+        <p className="text-sm font-semibold text-[#125fc4]">
+          Loading Admin Portal...
+        </p>
+      </main>
+    )
+  }
+
+  if (user) {
+    return (
+      <AdminPortal
+        user={user}
+        onUserUpdate={setUser}
+        onSignOut={handleSignOut}
+      />
+    )
+  }
+
+  return <AdminLoginScreen onAuthSuccess={handleAuthSuccess} />
+}
+
+function CustomerRouteApp() {
   const [user, setUser] = useState<User | null>(null)
   const [guestMode, setGuestMode] = useState(false)
   const [checkingSession, setCheckingSession] = useState(true)
 
   useEffect(() => {
-    const token = getStoredToken()
+    const token = getStoredToken("customer")
     if (!token) {
       setCheckingSession(false)
       return
@@ -253,13 +441,13 @@ export default function App() {
       .me()
       .then((res) => {
         if (res.user.role !== "customer") {
-          setStoredToken("")
+          setStoredToken("", "customer")
           return
         }
         setUser(res.user)
       })
       .catch(() => {
-        setStoredToken("")
+        setStoredToken("", "customer")
       })
       .finally(() => {
         setCheckingSession(false)
@@ -267,13 +455,13 @@ export default function App() {
   }, [])
 
   const handleAuthSuccess = (nextUser: User, token: string) => {
-    setStoredToken(token)
+    setStoredToken(token, "customer")
     setUser(nextUser)
     setGuestMode(false)
   }
 
   const handleSignOut = () => {
-    setStoredToken("")
+    setStoredToken("", "customer")
     setUser(null)
     setGuestMode(false)
   }
@@ -304,4 +492,16 @@ export default function App() {
       onGuestBrowse={() => setGuestMode(true)}
     />
   )
+}
+
+export default function App() {
+  const [adminView, setAdminView] = useState(() => isAdminRoute())
+
+  useEffect(() => {
+    const syncRoute = () => setAdminView(isAdminRoute())
+    window.addEventListener("popstate", syncRoute)
+    return () => window.removeEventListener("popstate", syncRoute)
+  }, [])
+
+  return adminView ? <AdminRouteApp /> : <CustomerRouteApp />
 }

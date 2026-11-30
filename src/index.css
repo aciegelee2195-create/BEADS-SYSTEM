@@ -1625,6 +1625,168 @@ footer small {
   }
 }
 
+/* =========================================================
+   Separate Admin Login & Admin Portal Scoped Styles (/admin)
+   ========================================================= */
+.admin-login-page {
+  min-height: 100dvh;
+  padding: 40px 20px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(150, 212, 245, 0.48), transparent 28rem),
+    linear-gradient(145deg, #eaf5ff 0%, #e7fafa 100%);
+}
+
+.admin-login-card {
+  width: min(100%, 430px);
+  padding: 44px 36px 36px;
+  border: 1px solid #cfe6f3;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 22px 45px rgba(18, 95, 196, 0.12);
+}
+
+.admin-portal {
+  --sky-50: #e7fafa;
+  --sky-200: #96d4f5;
+  --sky-400: #4bb7f4;
+  --blue-500: #1689f4;
+  --blue-700: #125fc4;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 86% 5%, rgba(150, 212, 245, 0.42), transparent 28rem),
+    linear-gradient(145deg, #f4fbff 0%, var(--sky-50) 100%);
+  color: #284e70;
+}
+
+.admin-portal .panel {
+  border: 1px solid #cfe6f3;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 30px rgba(18, 95, 196, 0.06);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-portal .panel:hover {
+  box-shadow: 0 14px 34px rgba(18, 95, 196, 0.1);
+}
+
+.admin-portal .primary-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: #1689f4;
+  padding: 0 16px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(22, 137, 244, 0.24);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.admin-portal .primary-button:hover {
+  background: #125fc4;
+  transform: translateY(-1px);
+}
+
+.admin-portal .brand-sidebar {
+  background:
+    radial-gradient(circle at 20% 8%, rgba(75, 183, 244, 0.32), transparent 12rem),
+    linear-gradient(165deg, var(--blue-700) 0%, #1689f4 52%, var(--blue-500) 100%);
+  box-shadow: 8px 0 28px rgba(18, 95, 196, 0.2);
+}
+
+.admin-portal .nav-icon-active {
+  filter: brightness(0) saturate(100%) invert(44%) sepia(97%) saturate(3123%)
+    hue-rotate(194deg) brightness(101%) contrast(91%);
+}
+
+.admin-portal .nav-icon-inactive {
+  filter: brightness(0) invert(1);
+}
+
+.admin-portal .table-cell {
+  padding: 14px 18px;
+  white-space: nowrap;
+}
+
+.admin-portal .product-cell {
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.admin-portal .product-status {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-portal .product-status-in-stock {
+  background: #e7f8f1;
+  color: #41aa84;
+}
+
+.admin-portal .product-status-low-stock {
+  background: #fff4dd;
+  color: #d69a35;
+}
+
+.admin-portal .product-status-out-of-stock {
+  background: #ffe7ed;
+  color: #ee6686;
+}
+
+.admin-portal .form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #456987;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-portal .form-input {
+  width: 100%;
+  height: 42px;
+  border: 1px solid #b9d9eb;
+  border-radius: 10px;
+  background: #f4fbff;
+  padding: 0 12px;
+  color: #284e70;
+  font-size: 13px;
+  outline: none;
+}
+
+.admin-portal .form-input:focus {
+  border-color: #1689f4;
+  box-shadow: 0 0 0 3px rgba(22, 137, 244, 0.16);
+}
+
+.admin-portal .quantity-button {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #b9d9eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #1689f4;
+  font-weight: 700;
+  transition: background 150ms ease;
+}
+
+.admin-portal .quantity-button:hover {
+  background: #e2f4fd;
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
