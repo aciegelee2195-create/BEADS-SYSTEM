@@ -35,6 +35,43 @@ const SHIPPING_FEES = {
   "LBC Express": 120,
 }
 
+function generateTrackingNumber(shippingMethod) {
+  const stamp = Date.now().toString().slice(-8)
+  const rand = Math.floor(10 + Math.random() * 90)
+  switch (shippingMethod) {
+    case "SPX Express":
+      return `SPXPH${stamp}${rand}`
+    case "J&T Express":
+      return `JT-${stamp}${rand}PH`
+    case "LBC Express":
+      return `LBC-${stamp}-${rand}`
+    case "Store pickup":
+      return `ML-PICKUP-${stamp.slice(-6)}${rand}`
+    default:
+      return `ML-TRK-${stamp}${rand}`
+  }
+}
+
+const CANCEL_PREFIX_RE = /^\[\[CANCEL_REASON:([\s\S]*?)\]\]\n?/
+
+function extractCancelAndNotes(row) {
+  const rawNotes = String(row?.admin_notes || "")
+  const match = CANCEL_PREFIX_RE.exec(rawNotes)
+  const embeddedReason = match ? match[1].trim() : ""
+  const cleanNotes = match ? rawNotes.slice(match[0].length).trim() : rawNotes
+  const cancelReason = String(row?.cancel_reason || embeddedReason || "").trim()
+  return { cancel_reason: cancelReason, admin_notes: cleanNotes }
+}
+
+function composeStoredAdminNotes(cleanNotes, cancelReason) {
+  const reason = String(cancelReason || "").trim()
+  const notes = String(cleanNotes || "").trim()
+  if (!reason) return notes
+  return notes
+    ? `[[CANCEL_REASON:${reason}]]\n${notes}`
+    : `[[CANCEL_REASON:${reason}]]`
+}
+
 function sanitizeUser(row) {
   if (!row) return null
   const { password_hash, ...safe } = row
@@ -52,8 +89,11 @@ function normalizeProduct(p) {
 }
 
 function normalizeOrder(o, items = []) {
+  const { cancel_reason, admin_notes } = extractCancelAndNotes(o)
   return {
     ...o,
+    cancel_reason,
+    admin_notes,
     subtotal: Number(o.subtotal),
     shipping_fee: Number(o.shipping_fee),
     total: Number(o.total),
@@ -546,6 +586,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         ? "Awaiting COD"
         : "Pending Verification"
     const orderNumber = `ML-${Math.floor(1050 + Math.random() * 8900)}-${Date.now().toString().slice(-3)}`
+    const trackingNumber = generateTrackingNumber(shipping_method)
 
     const accountAddressParts = [
       req.user.street,
@@ -581,7 +622,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         payment_proof: payment_proof || "",
         payment_status: paymentStatus,
         order_status: "Pending",
-        tracking_number: "",
+        tracking_number: trackingNumber,
         admin_notes: "",
         subtotal,
         shipping_fee: shippingFee,
@@ -645,6 +686,82 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     res.status(201).json({ order: orderWithItems })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to place order." })
+  }
+})
+
+// Orders: Logged-in customer cancels their own order with a reason
+app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
+  try {
+    const orderId = Number(req.params.id)
+    const reason = String(req.body?.reason || "").trim()
+    if (!reason) {
+      return res.status(400).json({
+        error: "Please provide a reason for cancelling your order.",
+      })
+    }
+
+    const { data: existing } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", orderId)
+      .maybeSingle()
+
+    if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
+      return res.status(404).json({ error: "Order not found." })
+    }
+    if (existing.order_status === "Cancelled") {
+      return res.status(400).json({ error: "This order is already cancelled." })
+    }
+    if (!["Pending", "Processing"].includes(existing.order_status)) {
+      return res.status(400).json({
+        error: `Orders that are already ${existing.order_status} cannot be cancelled.`,
+      })
+    }
+
+    // Restore stock for each item in the cancelled order
+    const { data: items } = await supabase
+      .from("order_items")
+      .select("*")
+      .eq("order_id", orderId)
+    for (const item of items || []) {
+      const { data: prod } = await supabase
+        .from("products")
+        .select("stock")
+        .eq("id", item.product_id)
+        .maybeSingle()
+      if (prod) {
+        await supabase
+          .from("products")
+          .update({
+            stock: Number(prod.stock) + Number(item.quantity),
+            status: "Active",
+          })
+          .eq("id", item.product_id)
+      }
+    }
+
+    const { admin_notes: cleanExistingNotes } = extractCancelAndNotes(existing)
+    const storedNotes = composeStoredAdminNotes(cleanExistingNotes, reason)
+    const nextPaymentStatus =
+      existing.payment_status === "Paid" ? "Refunded" : existing.payment_status
+
+    const { data: updated, error } = await supabase
+      .from("orders")
+      .update({
+        order_status: "Cancelled",
+        payment_status: nextPaymentStatus,
+        admin_notes: storedNotes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", orderId)
+      .select("*")
+      .single()
+
+    if (error) throw error
+    const [orderWithItems] = await attachOrderItems([updated])
+    res.json({ order: orderWithItems })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Failed to cancel order." })
   }
 })
 
@@ -735,6 +852,19 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       }
     }
 
+    const {
+      cancel_reason: existingCancelReason,
+      admin_notes: existingCleanNotes,
+    } = extractCancelAndNotes(existing)
+    const nextCleanNotes =
+      admin_notes !== undefined
+        ? String(admin_notes).trim()
+        : existingCleanNotes
+    const finalStoredNotes = composeStoredAdminNotes(
+      nextCleanNotes,
+      existingCancelReason,
+    )
+
     const { data: updated, error } = await supabase
       .from("orders")
       .update({
@@ -744,10 +874,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
           tracking_number !== undefined
             ? String(tracking_number).trim()
             : existing.tracking_number,
-        admin_notes:
-          admin_notes !== undefined
-            ? String(admin_notes).trim()
-            : existing.admin_notes,
+        admin_notes: finalStoredNotes,
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId)
@@ -918,6 +1045,26 @@ app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
     res.status(500).json({ error: err.message || "Failed to create user." })
   }
 })
+
+async function backfillMissingTrackingNumbers() {
+  try {
+    const { data: orders } = await supabase
+      .from("orders")
+      .select("id, shipping_method, tracking_number, order_status")
+    for (const o of orders || []) {
+      if (!String(o.tracking_number || "").trim() && o.order_status !== "Cancelled") {
+        await supabase
+          .from("orders")
+          .update({ tracking_number: generateTrackingNumber(o.shipping_method) })
+          .eq("id", o.id)
+      }
+    }
+  } catch (err) {
+    console.warn("Tracking backfill check warning:", err.message)
+  }
+}
+
+backfillMissingTrackingNumbers()
 
 app.listen(PORT, () => {
   console.log(`MiniLikha API server (Supabase) listening on http://localhost:${PORT}`)

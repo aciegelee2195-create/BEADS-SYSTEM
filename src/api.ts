@@ -189,6 +189,12 @@ export const api = {
 
   getMyOrders: () => request<{ orders: Order[] }>("/api/orders/my"),
 
+  cancelOrder: (id: number, reason: string) =>
+    request<{ order: Order }>(`/api/orders/${id}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+
   getAllOrders: () => request<{ orders: Order[] }>("/api/orders"),
 
   updateOrderStatus: (

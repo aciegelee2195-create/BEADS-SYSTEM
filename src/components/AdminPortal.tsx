@@ -171,6 +171,13 @@ export function AdminPortal({
 
   useEffect(() => {
     loadAll()
+    const onFocus = () => loadAll()
+    window.addEventListener("focus", onFocus)
+    const timer = window.setInterval(loadAll, 15000)
+    return () => {
+      window.removeEventListener("focus", onFocus)
+      window.clearInterval(timer)
+    }
   }, [])
 
   const openOrderReceipt = (order: Order) => {
@@ -287,6 +294,8 @@ export function AdminPortal({
       const matchesQuery =
         !q ||
         order.order_number.toLowerCase().includes(q) ||
+        order.tracking_number.toLowerCase().includes(q) ||
+        (order.cancel_reason || "").toLowerCase().includes(q) ||
         order.customer_name.toLowerCase().includes(q) ||
         order.customer_email.toLowerCase().includes(q) ||
         order.payment_reference.toLowerCase().includes(q) ||
@@ -352,6 +361,8 @@ export function AdminPortal({
       "Reference",
       "Payment Status",
       "Order Status",
+      "Tracking Number",
+      "Cancel Reason",
       "Total",
       "Placed At",
     ]
@@ -364,6 +375,8 @@ export function AdminPortal({
       o.payment_reference,
       o.payment_status,
       o.order_status,
+      o.tracking_number || "",
+      o.cancel_reason || "",
       o.total.toFixed(2),
       o.placed_at,
     ])
@@ -596,8 +609,15 @@ export function AdminPortal({
                       <tbody className="divide-y divide-[#fdf0f7]">
                         {(dashboard?.recentOrders || []).map((order) => (
                           <tr key={order.id} className="hover:bg-[#fff8fc]">
-                            <td className="table-cell font-bold text-[#4a1936]">
-                              {order.order_number}
+                            <td className="table-cell">
+                              <div className="font-bold text-[#4a1936]">
+                                {order.order_number}
+                              </div>
+                              {order.tracking_number && (
+                                <div className="text-[10px] font-semibold text-[#be185d]">
+                                  Trk: {order.tracking_number}
+                                </div>
+                              )}
                             </td>
                             <td className="table-cell">
                               <div className="font-semibold">
@@ -622,6 +642,15 @@ export function AdminPortal({
                               >
                                 {order.order_status}
                               </span>
+                              {order.order_status === "Cancelled" &&
+                                order.cancel_reason && (
+                                  <div
+                                    className="mt-1 max-w-[180px] truncate text-[10px] font-semibold text-rose-600"
+                                    title={order.cancel_reason}
+                                  >
+                                    Reason: {order.cancel_reason}
+                                  </div>
+                                )}
                             </td>
                             <td className="table-cell">
                               <button
@@ -737,8 +766,15 @@ export function AdminPortal({
                     <tbody className="divide-y divide-[#fdf0f7]">
                       {filteredOrders.map((order) => (
                         <tr key={order.id} className="hover:bg-[#fff8fc]">
-                          <td className="table-cell font-bold text-[#4a1936]">
-                            {order.order_number}
+                          <td className="table-cell">
+                            <div className="font-bold text-[#4a1936]">
+                              {order.order_number}
+                            </div>
+                            {order.tracking_number && (
+                              <div className="text-[10px] font-semibold text-[#be185d]">
+                                Trk: {order.tracking_number}
+                              </div>
+                            )}
                           </td>
                           <td className="table-cell">
                             <div className="font-semibold">
@@ -773,6 +809,15 @@ export function AdminPortal({
                             >
                               {order.order_status}
                             </span>
+                            {order.order_status === "Cancelled" &&
+                              order.cancel_reason && (
+                                <div
+                                  className="mt-1 max-w-[200px] truncate text-[10px] font-semibold text-rose-600"
+                                  title={order.cancel_reason}
+                                >
+                                  Reason: {order.cancel_reason}
+                                </div>
+                              )}
                           </td>
                           <td className="table-cell text-[#9d5b7f]">
                             {new Date(order.placed_at).toLocaleDateString()}
@@ -1220,6 +1265,17 @@ export function AdminPortal({
               </button>
             </div>
 
+            {selectedOrder.cancel_reason && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-700">
+                <p className="font-bold uppercase tracking-wider text-rose-600">
+                  Cancelled by Customer — Reason
+                </p>
+                <p className="mt-1 font-semibold text-rose-900">
+                  {selectedOrder.cancel_reason}
+                </p>
+              </div>
+            )}
+
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl bg-[#fff5fa] p-4 text-xs space-y-1">
                 <div className="flex items-center justify-between">
@@ -1244,6 +1300,11 @@ export function AdminPortal({
                   <p className="font-semibold text-[#be185d]">
                     Shipping ({selectedOrder.shipping_method})
                   </p>
+                  {selectedOrder.tracking_number && (
+                    <p className="text-[11px] font-bold text-[#ec4899]">
+                      Auto Tracking #: {selectedOrder.tracking_number}
+                    </p>
+                  )}
                   <p>{selectedOrder.shipping_address}</p>
                   {selectedOrder.delivery_notes && (
                     <p className="text-[#9d5b7f]">

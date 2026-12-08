@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_status TEXT NOT NULL DEFAULT 'Pending Verification',
   order_status TEXT NOT NULL DEFAULT 'Pending',
   tracking_number TEXT DEFAULT '',
+  cancel_reason TEXT DEFAULT '',
   admin_notes TEXT DEFAULT '',
   subtotal NUMERIC(10, 2) NOT NULL,
   shipping_fee NUMERIC(10, 2) NOT NULL,

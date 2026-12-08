@@ -84,6 +84,7 @@ export type Order = {
   payment_status: PaymentStatus
   order_status: OrderStatus
   tracking_number: string
+  cancel_reason?: string
   admin_notes: string
   subtotal: number
   shipping_fee: number

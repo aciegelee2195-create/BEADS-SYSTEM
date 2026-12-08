@@ -44,6 +44,15 @@ const orderTabs: ("All" | OrderStatus)[] = [
   "Cancelled",
 ]
 
+const cancellationReasons = [
+  "Need to change delivery address or phone number",
+  "Want to change payment method",
+  "Want to modify items or quantity",
+  "Ordered by mistake / duplicate order",
+  "Changed my mind",
+  "Other reason",
+]
+
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? "brand brand--compact" : "brand"}>
@@ -166,6 +175,13 @@ export function Storefront({
 
   const [receipt, setReceipt] = useState<Order | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
+  const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null)
+  const [cancelReasonChoice, setCancelReasonChoice] = useState(
+    cancellationReasons[0],
+  )
+  const [cancelCustomNote, setCancelCustomNote] = useState("")
+  const [submittingCancel, setSubmittingCancel] = useState(false)
+  const [cancelError, setCancelError] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
   const [cart, setCart] = useState<Record<number, number>>({})
   const [toast, setToast] = useState("")
@@ -382,13 +398,62 @@ export function Storefront({
         paymentProof: "",
       }))
       await Promise.all([refreshMyOrders(), refreshProducts()])
-      showToast("Order placed! Receipt sent to MiniLikha Admin.")
+      showToast(
+        `Order placed! Auto Tracking #: ${order.tracking_number} · Sent to Admin.`,
+      )
     } catch (err) {
       setCheckoutError(
         err instanceof Error ? err.message : "Failed to place order.",
       )
     } finally {
       setSubmittingOrder(false)
+    }
+  }
+
+  const openCancelModal = (order: Order) => {
+    setCancellingOrder(order)
+    setCancelReasonChoice(cancellationReasons[0])
+    setCancelCustomNote("")
+    setCancelError("")
+  }
+
+  const handleConfirmCancelOrder = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!cancellingOrder) return
+    const extra = cancelCustomNote.trim()
+    if (cancelReasonChoice === "Other reason" && !extra) {
+      setCancelError("Please specify your reason for cancelling.")
+      return
+    }
+    const finalReason =
+      cancelReasonChoice === "Other reason"
+        ? extra
+        : extra
+          ? `${cancelReasonChoice} — ${extra}`
+          : cancelReasonChoice
+
+    setSubmittingCancel(true)
+    setCancelError("")
+    try {
+      const { order: updated } = await api.cancelOrder(
+        cancellingOrder.id,
+        finalReason,
+      )
+      setMyOrders((prev) =>
+        prev.map((o) => (o.id === updated.id ? updated : o)),
+      )
+      if (receipt && receipt.id === updated.id) {
+        setReceipt(updated)
+      }
+      setCancellingOrder(null)
+      await refreshProducts()
+      showToast("Order cancelled. Your reason was sent to MiniLikha Admin.")
+    } catch (err) {
+      setCancelError(
+        err instanceof Error ? err.message : "Failed to cancel order.",
+      )
+    } finally {
+      setSubmittingCancel(false)
     }
   }
 
@@ -1080,10 +1145,20 @@ export function Storefront({
 
                     {order.tracking_number && (
                       <p className="mt-3 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs text-[#be185d]">
-                        <strong>Tracking ({order.shipping_method}):</strong>{" "}
+                        <strong>
+                          Auto Tracking # ({order.shipping_method}):
+                        </strong>{" "}
                         {order.tracking_number}
                       </p>
                     )}
+
+                    {order.order_status === "Cancelled" &&
+                      order.cancel_reason && (
+                        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
+                          <strong>Cancellation Reason:</strong>{" "}
+                          {order.cancel_reason}
+                        </p>
+                      )}
 
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
                       <div className="text-sm">
@@ -1092,16 +1167,28 @@ export function Storefront({
                           ₱{order.total.toFixed(2)}
                         </strong>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReceipt(order)
-                          setReceiptOpen(true)
-                        }}
-                        className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
-                      >
-                        View Official Receipt
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(order.order_status === "Pending" ||
+                          order.order_status === "Processing") && (
+                          <button
+                            type="button"
+                            onClick={() => openCancelModal(order)}
+                            className="rounded-lg border border-rose-300 bg-rose-50/80 px-3.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
+                          >
+                            Cancel Order
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReceipt(order)
+                            setReceiptOpen(true)
+                          }}
+                          className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
+                        >
+                          View Official Receipt
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))
@@ -1590,6 +1677,21 @@ export function Storefront({
                   Payment: <strong>{receipt.payment_status}</strong>
                 </span>
               </div>
+              {receipt.tracking_number && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f5bfd8] bg-[#fde7f3]/70 px-3 py-2 text-xs text-[#be185d]">
+                  <span>
+                    Courier: <strong>{receipt.shipping_method}</strong>
+                  </span>
+                  <span>
+                    Auto Tracking #: <strong>{receipt.tracking_number}</strong>
+                  </span>
+                </div>
+              )}
+              {receipt.order_status === "Cancelled" && receipt.cancel_reason && (
+                <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  <strong>Cancellation Reason:</strong> {receipt.cancel_reason}
+                </div>
+              )}
               <div className="receipt-lines">
                 {receipt.items.map((item) => (
                   <div key={item.id}>
@@ -1646,6 +1748,100 @@ export function Storefront({
                 shortly.
               </p>
             </div>
+          </section>
+        </>
+      )}
+
+      {/* Customer Cancel Order Reason Modal */}
+      {cancellingOrder && (
+        <>
+          <button
+            className="cart-backdrop"
+            aria-label="Close cancel order dialog"
+            onClick={() => !submittingCancel && setCancellingOrder(null)}
+          />
+          <section
+            className="checkout-dialog max-w-md"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-order-title"
+          >
+            <div className="checkout-heading">
+              <div>
+                <p className="eyebrow">Order {cancellingOrder.order_number}</p>
+                <h2 id="cancel-order-title">Cancel Order</h2>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                aria-label="Close"
+                disabled={submittingCancel}
+                onClick={() => setCancellingOrder(null)}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCancelOrder}>
+              <p className="mb-3 text-xs text-[#7c385e]">
+                Please select a reason for cancelling. This will immediately
+                notify MiniLikha Admin and restore item stock.
+              </p>
+
+              <fieldset className="payment-options">
+                <legend>Reason for Cancellation *</legend>
+                {cancellationReasons.map((reason) => (
+                  <label key={reason}>
+                    <input
+                      type="radio"
+                      name="cancel-reason"
+                      checked={cancelReasonChoice === reason}
+                      onChange={() => setCancelReasonChoice(reason)}
+                    />
+                    <span className="text-xs font-semibold text-[#4a1936]">
+                      {reason}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <label htmlFor="cancel-extra-note">
+                {cancelReasonChoice === "Other reason"
+                  ? "Specify Your Reason *"
+                  : "Additional Details (optional)"}
+              </label>
+              <textarea
+                id="cancel-extra-note"
+                value={cancelCustomNote}
+                onChange={(e) => setCancelCustomNote(e.target.value)}
+                placeholder="Tell MiniLikha Admin why you need to cancel..."
+                required={cancelReasonChoice === "Other reason"}
+              />
+
+              {cancelError && (
+                <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">
+                  {cancelError}
+                </p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={submittingCancel}
+                  onClick={() => setCancellingOrder(null)}
+                  className="secondary-button mt-0 flex-1 py-3 text-xs"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingCancel}
+                  className="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {submittingCancel ? "Cancelling..." : "Confirm Cancel"}
+                </button>
+              </div>
+            </form>
           </section>
         </>
       )}
