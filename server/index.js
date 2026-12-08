@@ -3,6 +3,11 @@ import express from "express"
 import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
+import {
+  ensureProductBucket,
+  getProductBucketPublicUrl,
+  uploadDataUrlToProductBucket,
+} from "./storage.js"
 
 if (!isSupabaseConfigured || !supabase) {
   console.error(
@@ -15,7 +20,11 @@ const app = express()
 const PORT = Number(process.env.PORT || 3001)
 
 app.use(cors())
-app.use(express.json({ limit: "6mb" }))
+app.use(express.json({ limit: "12mb" }))
+
+ensureProductBucket().catch((err) => {
+  console.warn("Product storage bucket check warning:", err.message)
+})
 
 const SHIPPING_FEES = {
   "Store pickup": 0,
@@ -253,7 +262,28 @@ app.get("/api/products", async (_req, res) => {
   }
 })
 
-// Products: Admin create
+// Products: Upload image directly to Supabase Storage bucket
+app.post(
+  "/api/products/upload-image",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { dataUrl, fileName = "product.jpg" } = req.body || {}
+      if (!dataUrl) {
+        return res.status(400).json({ error: "Image file data is required." })
+      }
+      const url = await uploadDataUrlToProductBucket(dataUrl, fileName)
+      res.json({ url })
+    } catch (err) {
+      res
+        .status(500)
+        .json({ error: err.message || "Failed to upload product image." })
+    }
+  },
+)
+
+// Products: Admin create (uploads picture to Supabase bucket + saves product to DB)
 app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
@@ -263,7 +293,9 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       price,
       stock = 15,
       reorder_level = 10,
-      image = "/assets/products/bead-mix.jpg",
+      image = "",
+      imageDataUrl = "",
+      imageFileName = "",
       badge = "",
       description = "",
     } = req.body || {}
@@ -276,6 +308,21 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
     const numericStock = Math.max(0, Number(stock) || 0)
     const status = numericStock === 0 ? "Out of Stock" : "Active"
 
+    let finalImageUrl = String(image || "").trim()
+    if (imageDataUrl && String(imageDataUrl).startsWith("data:image/")) {
+      finalImageUrl = await uploadDataUrlToProductBucket(
+        imageDataUrl,
+        imageFileName || name,
+      )
+    } else if (finalImageUrl.startsWith("data:image/")) {
+      finalImageUrl = await uploadDataUrlToProductBucket(
+        finalImageUrl,
+        imageFileName || name,
+      )
+    } else if (!finalImageUrl) {
+      finalImageUrl = getProductBucketPublicUrl("bead-mix.jpg")
+    }
+
     const { data: product, error } = await supabase
       .from("products")
       .insert({
@@ -285,7 +332,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
         price: Number(price),
         stock: numericStock,
         reorder_level: Math.max(1, Number(reorder_level) || 10),
-        image: image.trim() || "/assets/products/bead-mix.jpg",
+        image: finalImageUrl,
         badge: badge.trim(),
         description: description.trim(),
         status,
@@ -300,7 +347,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
-// Products: Admin update
+// Products: Admin update (uploads new picture to Supabase bucket if provided + updates DB)
 app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id)
@@ -319,6 +366,8 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       stock,
       reorder_level,
       image,
+      imageDataUrl,
+      imageFileName,
       badge,
       description,
       status,
@@ -326,6 +375,19 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
     const nextStock =
       stock !== undefined ? Math.max(0, Number(stock)) : Number(existing.stock)
     const nextStatus = status || (nextStock === 0 ? "Out of Stock" : "Active")
+
+    let nextImage = image?.trim() || existing.image
+    if (imageDataUrl && String(imageDataUrl).startsWith("data:image/")) {
+      nextImage = await uploadDataUrlToProductBucket(
+        imageDataUrl,
+        imageFileName || name || existing.name,
+      )
+    } else if (String(nextImage).startsWith("data:image/")) {
+      nextImage = await uploadDataUrlToProductBucket(
+        nextImage,
+        imageFileName || name || existing.name,
+      )
+    }
 
     const { data: product, error } = await supabase
       .from("products")
@@ -339,7 +401,7 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
           reorder_level !== undefined
             ? Number(reorder_level)
             : Number(existing.reorder_level),
-        image: image?.trim() || existing.image,
+        image: nextImage,
         badge: badge !== undefined ? badge.trim() : existing.badge,
         description:
           description !== undefined ? description.trim() : existing.description,

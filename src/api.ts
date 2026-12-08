@@ -104,13 +104,24 @@ export const api = {
 
   getProducts: () => request<{ products: Product[] }>("/api/products"),
 
-  createProduct: (payload: Partial<Product>) =>
+  createProduct: (
+    payload: Partial<Product> & {
+      imageDataUrl?: string
+      imageFileName?: string
+    },
+  ) =>
     request<{ product: Product }>("/api/products", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  updateProduct: (id: number, payload: Partial<Product>) =>
+  updateProduct: (
+    id: number,
+    payload: Partial<Product> & {
+      imageDataUrl?: string
+      imageFileName?: string
+    },
+  ) =>
     request<{ product: Product }>(`/api/products/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),

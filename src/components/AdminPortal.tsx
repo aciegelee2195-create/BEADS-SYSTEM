@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react"
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react"
 import { api } from "../api"
 import type {
   CustomerSummary,
@@ -101,8 +101,21 @@ export function AdminPortal({
   // Product modal
   const [productModalOpen, setProductModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [productImagePreview, setProductImagePreview] = useState("")
+  const [productImageDataUrl, setProductImageDataUrl] = useState("")
+  const [productImageFileName, setProductImageFileName] = useState("")
+  const [savingProduct, setSavingProduct] = useState(false)
   const [productQuery, setProductQuery] = useState("")
   const [productCategory, setProductCategory] = useState("All")
+
+  useEffect(() => {
+    if (productModalOpen) {
+      setProductImagePreview(editingProduct?.image || "")
+      setProductImageDataUrl("")
+      setProductImageFileName("")
+      setSavingProduct(false)
+    }
+  }, [productModalOpen, editingProduct])
 
   // Customer & Inventory search
   const [customerQuery, setCustomerQuery] = useState("")
@@ -178,9 +191,35 @@ export function AdminPortal({
     }
   }
 
+  const handleProductImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith("image/")) {
+      flash("Please select a valid image file (JPG, PNG, WebP).")
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      flash("Image file must be smaller than 8 MB.")
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "")
+      setProductImageDataUrl(dataUrl)
+      setProductImagePreview(dataUrl)
+      setProductImageFileName(file.name)
+    }
+    reader.readAsDataURL(file)
+  }
+
   const handleSaveProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (!editingProduct && !productImageDataUrl && !String(form.get("image") || "").trim()) {
+      flash("Please upload a product picture first.")
+      return
+    }
+
     const payload = {
       name: String(form.get("name") || "").trim(),
       sku: String(form.get("sku") || "").trim(),
@@ -188,24 +227,29 @@ export function AdminPortal({
       price: Number(form.get("price") || 0),
       stock: Number(form.get("stock") || 0),
       reorder_level: Number(form.get("reorder_level") || 10),
-      image: String(form.get("image") || "/assets/products/bead-mix.jpg"),
+      image: String(form.get("image") || editingProduct?.image || "").trim(),
+      imageDataUrl: productImageDataUrl || undefined,
+      imageFileName: productImageFileName || undefined,
       badge: String(form.get("badge") || "").trim(),
       description: String(form.get("description") || "").trim(),
     }
 
+    setSavingProduct(true)
     try {
       if (editingProduct) {
         await api.updateProduct(editingProduct.id, payload)
-        flash(`Updated ${payload.name}`)
+        flash(`Updated ${payload.name} in Supabase`)
       } else {
         await api.createProduct(payload)
-        flash(`Added ${payload.name} to Storefront & Inventory`)
+        flash(`Uploaded picture to Supabase bucket & added ${payload.name}`)
       }
       setProductModalOpen(false)
       setEditingProduct(null)
       await loadAll()
     } catch (err) {
       flash(err instanceof Error ? err.message : "Failed to save product")
+    } finally {
+      setSavingProduct(false)
     }
   }
 
@@ -1361,11 +1405,51 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="text-lg font-bold text-[#12345b]">
               {editingProduct ? "Edit Product" : "Add Product to Store"}
             </h2>
+            <p className="mt-0.5 text-xs text-[#6487a5]">
+              Product picture is uploaded to your Supabase Storage bucket and saved to the database.
+            </p>
             <form onSubmit={handleSaveProduct} className="mt-4 space-y-3">
+              <div className="rounded-xl border border-dashed border-[#8cc5ea] bg-[#f4fbff] p-3.5">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#cfe6f3] bg-white">
+                    {productImagePreview ? (
+                      <img
+                        src={productImagePreview}
+                        alt="Product preview"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="px-2 text-center text-[10px] font-bold text-[#7898b2]">
+                        No Photo Yet
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-[#284e70]">
+                      Product Picture {editingProduct ? "" : "*"}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-[#5d809e]">
+                      {productImageFileName
+                        ? `Selected: ${productImageFileName}`
+                        : "Upload JPG, PNG, or WebP (stored in Supabase bucket)"}
+                    </span>
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1689f4] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#125fc4]">
+                      <span>{productImagePreview ? "Change Picture" : "Choose Picture"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProductImageChange}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
                   Product Name
@@ -1429,28 +1513,49 @@ export function AdminPortal({
                   />
                 </label>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="form-label">
+                  Reorder Alert Level
+                  <input
+                    name="reorder_level"
+                    type="number"
+                    min="1"
+                    className="form-input"
+                    defaultValue={editingProduct?.reorder_level ?? 10}
+                  />
+                </label>
+                <label className="form-label">
+                  Badge (optional)
+                  <input
+                    name="badge"
+                    className="form-input"
+                    defaultValue={editingProduct?.badge || ""}
+                    placeholder="New / Bestseller / Limited"
+                  />
+                </label>
+              </div>
               <label className="form-label">
-                Image Path
+                Description
                 <input
-                  name="image"
+                  name="description"
                   className="form-input"
-                  defaultValue={
-                    editingProduct?.image || "/assets/products/bead-mix.jpg"
-                  }
+                  defaultValue={editingProduct?.description || ""}
+                  placeholder="Handmade glass bead bracelet with gold clasp..."
                 />
               </label>
               <label className="form-label">
-                Badge (optional)
+                Or Direct Image URL (optional if uploading a file)
                 <input
-                  name="badge"
+                  name="image"
                   className="form-input"
-                  defaultValue={editingProduct?.badge || ""}
-                  placeholder="New / Bestseller / Limited"
+                  defaultValue={editingProduct?.image || ""}
+                  placeholder="https://... (auto-filled when uploading a picture)"
                 />
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={savingProduct}
                   onClick={() => {
                     setProductModalOpen(false)
                     setEditingProduct(null)
@@ -1459,8 +1564,12 @@ export function AdminPortal({
                 >
                   Cancel
                 </button>
-                <button type="submit" className="primary-button">
-                  Save Product
+                <button
+                  type="submit"
+                  disabled={savingProduct}
+                  className="primary-button disabled:opacity-60"
+                >
+                  {savingProduct ? "Uploading & Saving..." : "Save Product"}
                 </button>
               </div>
             </form>
