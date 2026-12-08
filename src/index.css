@@ -2,17 +2,20 @@
 @import 'tailwindcss';
 
 :root {
-  color: #152d5b;
-  background: #f7fbff;
+  color: #4a1936;
+  background: #fff5f9;
   font-family: 'DM Sans', sans-serif;
   font-synthesis: none;
-  --berry: #4d68ff;
-  --berry-dark: #3447d8;
-  --red: #444efe;
-  --pink: #eaf3ff;
-  --pale: #f5f9ff;
-  --line: #bed7ff;
-  --ink: #152d5b;
+  --berry: #ec4899;
+  --berry-dark: #be185d;
+  --red: #db2777;
+  --pink: rgba(253, 231, 243, 0.78);
+  --pale: rgba(255, 244, 250, 0.74);
+  --line: rgba(244, 174, 208, 0.65);
+  --ink: #4a1936;
+  --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 238, 247, 0.58) 100%);
+  --glass-border: rgba(255, 255, 255, 0.86);
+  --glass-shadow: 0 22px 48px rgba(219, 39, 119, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 html {
@@ -22,6 +25,13 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 16%, rgba(244, 114, 182, 0.30), transparent 34rem),
+    radial-gradient(circle at 88% 12%, rgba(251, 113, 133, 0.24), transparent 30rem),
+    radial-gradient(circle at 78% 85%, rgba(249, 168, 212, 0.34), transparent 36rem),
+    linear-gradient(145deg, #fff7fa 0%, #fde9f3 52%, #fce4f0 100%);
+  background-attachment: fixed;
 }
 
 button,
@@ -62,45 +72,54 @@ button {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--berry);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f472b6 0%, #ec4899 52%, #db2777 100%);
   color: white;
   font-weight: 700;
-  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  box-shadow: 0 12px 26px rgba(219, 39, 119, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
 }
 
 .primary-button:hover {
-  background: var(--berry-dark);
-  box-shadow: 0 12px 24px rgb(68 78 254 / 17%);
+  filter: brightness(0.96);
+  box-shadow: 0 16px 30px rgba(190, 24, 93, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transform: translateY(-2px);
 }
 
-/* Login screen */
+/* Customer Login screen (Glass Pink) */
 .login-page {
+  position: relative;
   min-height: 100dvh;
   padding: 40px 20px;
   display: grid;
   place-items: center;
-  background: #eaf3ff;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(244, 114, 182, 0.42), transparent 28rem),
+    radial-gradient(circle at 82% 18%, rgba(251, 113, 133, 0.34), transparent 26rem),
+    radial-gradient(circle at 50% 86%, rgba(249, 168, 212, 0.45), transparent 30rem),
+    linear-gradient(145deg, #fff4f9 0%, #fde2f0 50%, #fbcfe8 100%);
 }
 
 .login-card {
-  width: min(100%, 440px);
-  min-height: 568px;
-  padding: 47px 39px 38px;
-  border: 1px solid #b6d4ff;
-  border-radius: 19px;
-  background: white;
-  box-shadow: 0 22px 43px rgb(77 104 255 / 12%);
+  width: min(100%, 445px);
+  min-height: 560px;
+  padding: 46px 38px 36px;
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: var(--glass-shadow);
 }
 
 .login-card h1 {
-  margin: 27px 0 30px;
+  margin: 24px 0 26px;
   text-align: center;
   font-size: 18px;
-  font-weight: 600;
-  color: #1d376a;
+  font-weight: 700;
+  color: #4a1936;
 }
 
 .login-card form {
@@ -109,28 +128,35 @@ button {
 }
 
 .login-card label {
-  margin-bottom: 9px;
-  color: #2d4f8a;
-  font-size: 14px;
+  margin-bottom: 8px;
+  color: #6b274e;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .login-card input {
-  height: 54px;
-  margin-bottom: 21px;
+  height: 52px;
+  margin-bottom: 18px;
   padding: 0 16px;
-  border: 1px solid #7ddeff;
-  border-radius: 12px;
+  border: 1px solid rgba(244, 114, 182, 0.45);
+  border-radius: 14px;
   outline: none;
-  background: #edf6ff;
-  color: #294b80;
-  font-size: 16px;
-  transition: box-shadow 150ms ease, background 150ms ease;
+  background: rgba(255, 255, 255, 0.70);
+  backdrop-filter: blur(10px);
+  color: #4a1936;
+  font-size: 15px;
+  box-shadow: inset 0 1px 2px rgba(219, 39, 119, 0.05);
+  transition: box-shadow 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.login-card input::placeholder {
+  color: #b87c9c;
 }
 
 .login-card input:focus {
-  background: #f3f9ff;
-  box-shadow: 0 0 0 3px rgb(95 145 255 / 19%);
+  border-color: #ec4899;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.18);
 }
 
 .forgot-link {
@@ -138,8 +164,8 @@ button {
   margin: -3px 0 25px;
   border: 0;
   background: transparent;
-  color: #4d68ff;
-  font-size: 16px;
+  color: #db2777;
+  font-size: 15px;
 }
 
 .forgot-link:hover,
@@ -149,7 +175,7 @@ button {
 }
 
 .form-notice {
-  margin: -13px 0 14px;
+  margin: -10px 0 14px;
   font-size: 12px;
   color: var(--berry-dark);
   text-align: right;
@@ -158,7 +184,6 @@ button {
 .login-button {
   width: 100%;
   height: 52px;
-  box-shadow: 0 14px 23px rgb(77 104 255 / 20%);
 }
 
 .guest-link {
@@ -166,24 +191,26 @@ button {
   margin: 17px auto 0;
   border: 0;
   background: transparent;
-  color: #4f74d9;
+  color: #be185d;
   font-size: 13px;
+  font-weight: 600;
 }
 
 .copyright {
-  margin-top: 25px;
-  color: #7790b8;
+  margin-top: 24px;
+  color: #9d5b7f;
   text-align: center;
   font-size: 12px;
 }
 
-/* Store header */
+/* Store header (Frosted Pink Glass) */
 .announcement {
   padding: 8px 20px;
-  background: var(--berry-dark);
+  background: linear-gradient(90deg, #be185d 0%, #ec4899 50%, #be185d 100%);
   color: white;
   text-align: center;
   font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -197,9 +224,11 @@ button {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  border-bottom: 1px solid #d6e8ff;
-  background: rgb(249 252 255 / 94%);
-  backdrop-filter: blur(13px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(255, 242, 249, 0.68);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  box-shadow: 0 8px 28px rgba(219, 39, 119, 0.08);
 }
 
 .header-brand {
@@ -219,7 +248,7 @@ button {
   padding: 6px 0;
   border: 0;
   background: transparent;
-  color: #24447a;
+  color: #5d1f43;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -242,14 +271,16 @@ button {
   height: 42px;
   display: grid;
   place-items: center;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
-  color: #24447a;
+  color: #5d1f43;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
 .icon-button:hover {
-  background: var(--pink);
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.65);
 }
 
 .cart-button span {
@@ -260,7 +291,7 @@ button {
   height: 19px;
   display: grid;
   place-items: center;
-  border: 2px solid #f9fcff;
+  border: 2px solid #fff5fa;
   border-radius: 50%;
   background: var(--red);
   color: white;
@@ -280,9 +311,10 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--line);
-  background: white;
-  box-shadow: 0 16px 30px rgb(31 61 115 / 8%);
+  border-bottom: 1px solid var(--glass-border);
+  background: rgba(255, 250, 253, 0.85);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 16px 30px rgba(190, 24, 93, 0.10);
 }
 
 .search-panel input {
@@ -290,6 +322,7 @@ button {
   flex: 1;
   border: 0;
   outline: none;
+  background: transparent;
   color: var(--ink);
   font-size: 16px;
 }
@@ -310,14 +343,18 @@ button {
   gap: clamp(40px, 7vw, 110px);
   align-items: center;
   overflow: hidden;
-  background: #e6f3ff;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(244, 114, 182, 0.28), transparent 28rem),
+    radial-gradient(circle at 80% 70%, rgba(251, 113, 133, 0.24), transparent 26rem),
+    linear-gradient(135deg, rgba(255, 240, 247, 0.72), rgba(252, 224, 239, 0.65));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.75);
 }
 
 .hero::before,
 .hero::after {
   content: '';
   position: absolute;
-  border: 1px solid rgb(68 78 254 / 18%);
+  border: 1px solid rgba(236, 72, 153, 0.24);
   border-radius: 50%;
 }
 
@@ -359,7 +396,7 @@ button {
 
 .hero h1 {
   margin: 0;
-  color: #1b376b;
+  color: #4a1936;
   font-size: clamp(62px, 7vw, 104px);
   line-height: 0.88;
 }
@@ -367,7 +404,7 @@ button {
 .hero-text {
   max-width: 470px;
   margin: 30px 0;
-  color: #45658f;
+  color: #7c385e;
   font-size: 18px;
   line-height: 1.7;
 }
@@ -382,14 +419,14 @@ button {
   position: relative;
   width: min(100%, 700px);
   height: 530px;
-  border-radius: 48% 48% 12px 12px;
+  border-radius: 48% 48% 16px 16px;
 }
 
 .hero-image::before {
   content: '';
   position: absolute;
   inset: -15px 15px 15px -15px;
-  border: 2px solid rgb(77 104 255 / 30%);
+  border: 2px solid rgba(236, 72, 153, 0.35);
   border-radius: inherit;
 }
 
@@ -397,8 +434,10 @@ button {
   position: relative;
   width: 100%;
   height: 100%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: inherit;
   object-fit: cover;
+  box-shadow: 0 24px 50px rgba(190, 24, 93, 0.16);
 }
 
 .hero-sticker {
@@ -409,17 +448,19 @@ button {
   height: 118px;
   display: grid;
   place-content: center;
-  border: 2px solid white;
+  border: 2px solid rgba(255, 255, 255, 0.92);
   border-radius: 50%;
-  background: #7ddeff;
-  color: #203d73;
+  background: linear-gradient(140deg, rgba(255, 228, 242, 0.86), rgba(249, 168, 212, 0.84));
+  backdrop-filter: blur(14px);
+  color: #6b1d47;
   text-align: center;
   transform: rotate(8deg);
-  box-shadow: 0 10px 30px rgb(31 61 115 / 14%);
+  box-shadow: 0 12px 30px rgba(190, 24, 93, 0.18);
 }
 
 .hero-sticker span {
   font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
@@ -436,7 +477,7 @@ button {
   left: 29%;
   bottom: 38px;
   fill: none;
-  stroke: #5f91ff;
+  stroke: #ec4899;
   stroke-linecap: round;
   stroke-width: 3;
 }
@@ -456,7 +497,7 @@ button {
 
 .section-heading h2 {
   margin: 0;
-  color: #1d376a;
+  color: #4a1936;
   font-size: clamp(42px, 5vw, 68px);
   line-height: 1;
 }
@@ -464,7 +505,7 @@ button {
 .section-heading > p {
   max-width: 260px;
   margin: 0 0 5px;
-  color: #617ca4;
+  color: #8f4c70;
 }
 
 .category-tabs {
@@ -478,19 +519,23 @@ button {
 .category-tabs button {
   flex: 0 0 auto;
   padding: 10px 20px;
-  border: 1px solid #c9ddff;
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 999px;
-  background: white;
-  color: #45658f;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px);
+  color: #6b274e;
   font-size: 13px;
   font-weight: 600;
+  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.06);
+  transition: all 160ms ease;
 }
 
 .category-tabs button:hover,
 .category-tabs .active {
-  border-color: var(--berry);
-  background: var(--berry);
+  border-color: rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, #f472b6, #db2777);
   color: white;
+  box-shadow: 0 8px 20px rgba(219, 39, 119, 0.24);
 }
 
 .product-grid {
@@ -501,13 +546,25 @@ button {
 
 .product-card {
   min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 24px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72), rgba(255, 240, 247, 0.54));
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(219, 39, 119, 0.08);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(219, 39, 119, 0.15);
 }
 
 .product-image {
   position: relative;
   aspect-ratio: 0.9;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 18px;
   background: var(--pink);
 }
 
@@ -524,11 +581,13 @@ button {
 
 .product-badge {
   position: absolute;
-  top: 15px;
-  left: 15px;
-  padding: 7px 11px;
+  top: 14px;
+  left: 14px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: 999px;
-  background: rgb(249 252 255 / 92%);
+  background: rgba(255, 245, 250, 0.86);
+  backdrop-filter: blur(10px);
   color: var(--berry-dark);
   font-size: 11px;
   font-weight: 700;
@@ -546,9 +605,10 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 0;
-  border-radius: 12px;
-  background: rgb(249 252 255 / 94%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 13px;
+  background: rgba(255, 245, 250, 0.90);
+  backdrop-filter: blur(12px);
   color: var(--berry-dark);
   font-weight: 700;
   opacity: 0;
@@ -567,16 +627,16 @@ button {
 }
 
 .product-info {
-  padding: 16px 3px 0;
+  padding: 14px 6px 4px;
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
 .product-info p {
   margin: 0 0 5px;
-  color: #7189ad;
+  color: #a35c82;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -585,22 +645,24 @@ button {
 
 .product-info h3 {
   margin: 0;
-  color: #203d73;
+  color: #4a1936;
   font-family: Georgia, serif;
   font-size: 20px;
   font-weight: 400;
 }
 
 .product-info strong {
-  color: #294b80;
+  color: #be185d;
   white-space: nowrap;
   font-size: 14px;
 }
 
 .empty-results {
   padding: 80px 20px;
-  border-radius: 20px;
-  background: var(--pale);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
   text-align: center;
 }
 
@@ -612,7 +674,7 @@ button {
 }
 
 .empty-results p {
-  color: #617ca4;
+  color: #8f4c70;
 }
 
 .empty-results button {
@@ -626,7 +688,8 @@ button {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 1px;
-  background: #444efe;
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.92), rgba(190, 24, 93, 0.92));
+  backdrop-filter: blur(14px);
 }
 
 .store-benefits article {
@@ -635,7 +698,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  border-right: 1px solid rgb(255 255 255 / 20%);
+  border-right: 1px solid rgb(255 255 255 / 22%);
   color: white;
 }
 
@@ -651,7 +714,7 @@ button {
 }
 
 .store-benefits span {
-  color: #dceaff;
+  color: #ffe4f1;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -661,13 +724,15 @@ button {
   display: grid;
   grid-template-columns: minmax(280px, 0.85fr) minmax(360px, 1.15fr);
   gap: clamp(50px, 8vw, 130px);
-  background: #edf6ff;
+  background: rgba(255, 242, 249, 0.66);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.8);
 }
 
 .store-guide h2 {
   max-width: 520px;
   margin: 0;
-  color: #1d376a;
+  color: #4a1936;
   font-family: Georgia, serif;
   font-size: clamp(40px, 5vw, 65px);
   font-weight: 400;
@@ -677,26 +742,28 @@ button {
 
 .faq-list details {
   padding: 21px 0;
-  border-bottom: 1px solid #bed7ff;
+  border-bottom: 1px solid rgba(244, 174, 208, 0.65);
 }
 
 .faq-list summary {
-  color: #203d73;
+  color: #5d1f43;
   font-weight: 700;
   cursor: pointer;
 }
 
 .faq-list p {
   margin: 12px 0 0;
-  color: #45658f;
+  color: #7c385e;
   font-size: 14px;
   line-height: 1.7;
 }
 
 .customer-note {
   padding: 88px 24px;
-  background: linear-gradient(135deg, #5f91ff, #7ddeff);
-  color: #152d5b;
+  background: linear-gradient(135deg, rgba(249, 168, 212, 0.72), rgba(251, 207, 232, 0.82));
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.8);
+  color: #4a1936;
   text-align: center;
 }
 
@@ -720,13 +787,13 @@ footer {
   padding: 70px max(5vw, 24px) 25px;
   display: grid;
   justify-items: center;
-  background: #1b3270;
-  color: #e4f2ff;
+  background: linear-gradient(160deg, #59163b 0%, #3a0d26 100%);
+  color: #ffeaf4;
   text-align: center;
 }
 
 footer .brand {
-  filter: brightness(1.4);
+  filter: brightness(1.35);
 }
 
 footer > p {
@@ -754,20 +821,20 @@ footer small {
   width: 100%;
   margin-top: 55px;
   padding-top: 20px;
-  border-top: 1px solid rgb(255 255 255 / 12%);
-  color: #9ebee5;
+  border-top: 1px solid rgb(255 255 255 / 15%);
+  color: #f3b8d6;
   font-size: 11px;
 }
 
-/* Cart */
+/* Cart & Drawers (Frosted Pink Glass) */
 .cart-backdrop {
   position: fixed;
   z-index: 40;
   inset: 0;
   width: 100%;
   border: 0;
-  background: rgb(21 45 91 / 42%);
-  backdrop-filter: blur(2px);
+  background: rgba(74, 25, 54, 0.36);
+  backdrop-filter: blur(6px);
 }
 
 .cart-drawer {
@@ -779,8 +846,10 @@ footer small {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #f9fcff;
-  box-shadow: -20px 0 60px rgb(21 45 91 / 20%);
+  border-left: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, rgba(255, 250, 253, 0.88), rgba(253, 232, 243, 0.84));
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: -20px 0 60px rgba(131, 24, 67, 0.22);
   animation: slide-in 240ms ease-out;
 }
 
@@ -793,7 +862,7 @@ footer small {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  border-bottom: 1px solid #d6e8ff;
+  border-bottom: 1px solid rgba(244, 174, 208, 0.55);
 }
 
 .cart-heading .eyebrow {
@@ -818,13 +887,13 @@ footer small {
   display: grid;
   grid-template-columns: 82px 1fr auto;
   gap: 15px;
-  border-bottom: 1px solid #dceaff;
+  border-bottom: 1px solid rgba(244, 174, 208, 0.45);
 }
 
 .cart-item > img {
   width: 82px;
   height: 92px;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
 }
 
@@ -837,7 +906,7 @@ footer small {
 
 .cart-item p {
   margin: 0;
-  color: #6e87aa;
+  color: #9d5b7f;
   font-size: 12px;
 }
 
@@ -853,8 +922,9 @@ footer small {
   display: grid;
   grid-template-columns: 30px 1fr 30px;
   align-items: center;
-  border: 1px solid #c9ddff;
+  border: 1px solid #f5bfd8;
   border-radius: 8px;
+  background: rgba(255, 255, 255, 0.68);
 }
 
 .quantity button {
@@ -863,7 +933,7 @@ footer small {
   place-items: center;
   border: 0;
   background: transparent;
-  color: #2d4f8a;
+  color: #be185d;
 }
 
 .quantity span {
@@ -874,8 +944,9 @@ footer small {
 
 .cart-summary {
   padding: 22px 28px 28px;
-  border-top: 1px solid #d6e8ff;
-  background: white;
+  border-top: 1px solid rgba(244, 174, 208, 0.55);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
 }
 
 .cart-summary > div {
@@ -886,7 +957,7 @@ footer small {
 
 .cart-summary p {
   margin: 7px 0 19px;
-  color: #7189ad;
+  color: #9d5b7f;
   font-size: 11px;
 }
 
@@ -921,7 +992,7 @@ footer small {
 
 .empty-cart p {
   margin: 10px 0 23px;
-  color: #6e87aa;
+  color: #9d5b7f;
 }
 
 .empty-cart button {
@@ -936,8 +1007,10 @@ footer small {
   right: 0;
   width: min(100%, 420px);
   height: 100dvh;
-  background: #f9fcff;
-  box-shadow: -20px 0 60px rgb(21 45 91 / 20%);
+  border-left: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, rgba(255, 250, 253, 0.88), rgba(253, 232, 243, 0.84));
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: -20px 0 60px rgba(131, 24, 67, 0.22);
   animation: slide-in 240ms ease-out;
 }
 
@@ -954,8 +1027,9 @@ footer small {
   height: 82px;
   display: grid;
   place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
-  background: var(--pink);
+  background: linear-gradient(140deg, #fce7f3, #fbcfe8);
   color: var(--berry-dark);
   font-family: Georgia, serif;
   font-size: 26px;
@@ -970,7 +1044,7 @@ footer small {
 
 .account-content > p {
   margin: 0;
-  color: #6e87aa;
+  color: #9d5b7f;
   font-size: 13px;
 }
 
@@ -980,8 +1054,9 @@ footer small {
   padding: 18px;
   display: flex;
   justify-content: space-between;
-  border-radius: 12px;
-  background: var(--pale);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.65);
 }
 
 .account-content button,
@@ -992,9 +1067,10 @@ footer small {
 
 .secondary-button {
   margin-top: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid #f5bfd8;
   border-radius: 12px;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(8px);
   color: var(--berry-dark);
   font-weight: 700;
 }
@@ -1011,9 +1087,11 @@ footer small {
   width: min(calc(100% - 32px), 520px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  border-radius: 20px;
-  background: #f9fcff;
-  box-shadow: 0 24px 70px rgb(21 45 91 / 24%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 24px;
+  background: linear-gradient(155deg, rgba(255, 252, 254, 0.90), rgba(253, 232, 243, 0.84));
+  backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: 0 28px 72px rgba(131, 24, 67, 0.24);
   transform: translate(-50%, -50%);
 }
 
@@ -1022,7 +1100,7 @@ footer small {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  border-bottom: 1px solid #d6e8ff;
+  border-bottom: 1px solid rgba(244, 174, 208, 0.55);
 }
 
 .checkout-heading .eyebrow {
@@ -1045,7 +1123,7 @@ footer small {
 
 .checkout-dialog label {
   margin: 0 0 7px;
-  color: #2d4f8a;
+  color: #6b274e;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1056,10 +1134,10 @@ footer small {
   width: 100%;
   margin-bottom: 17px;
   padding: 13px 14px;
-  border: 1px solid #bed7ff;
-  border-radius: 10px;
+  border: 1px solid #f5bfd8;
+  border-radius: 12px;
   outline: none;
-  background: white;
+  background: rgba(255, 255, 255, 0.78);
   color: var(--ink);
 }
 
@@ -1072,7 +1150,8 @@ footer small {
 .checkout-dialog textarea:focus,
 .checkout-dialog select:focus {
   border-color: var(--berry);
-  box-shadow: 0 0 0 3px rgb(77 104 255 / 13%);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.16);
 }
 
 .checkout-field-row {
@@ -1095,7 +1174,7 @@ footer small {
 
 .payment-options legend {
   margin-bottom: 9px;
-  color: #2d4f8a;
+  color: #6b274e;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1107,16 +1186,16 @@ footer small {
   display: flex;
   align-items: center;
   gap: 11px;
-  border: 1px solid #bed7ff;
-  border-radius: 10px;
-  background: white;
+  border: 1px solid #f5bfd8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
   cursor: pointer;
 }
 
 .payment-options label:has(input:checked) {
   border-color: var(--berry);
-  background: var(--pale);
-  box-shadow: 0 0 0 2px rgb(77 104 255 / 10%);
+  background: rgba(253, 231, 243, 0.85);
+  box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.14);
 }
 
 .payment-options input {
@@ -1130,7 +1209,7 @@ footer small {
 }
 
 .payment-options label small {
-  color: #7189ad;
+  color: #9d5b7f;
   font-size: 11px;
   font-weight: 500;
 }
@@ -1140,7 +1219,7 @@ footer small {
   padding: 16px 0;
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid #d6e8ff;
+  border-top: 1px solid rgba(244, 174, 208, 0.55);
   font-size: 17px;
 }
 
@@ -1151,7 +1230,7 @@ footer small {
 }
 
 .checkout-total small {
-  color: #7189ad;
+  color: #9d5b7f;
   font-size: 11px;
 }
 
@@ -1163,12 +1242,12 @@ footer small {
 .review-section {
   padding: 0 0 18px;
   margin-bottom: 18px;
-  border-bottom: 1px solid #d6e8ff;
+  border-bottom: 1px solid rgba(244, 174, 208, 0.55);
 }
 
 .review-section h3 {
   margin: 0 0 10px;
-  color: #24447a;
+  color: #5d1f43;
   font-family: Georgia, serif;
   font-size: 18px;
   font-weight: 400;
@@ -1176,7 +1255,7 @@ footer small {
 
 .review-section p {
   margin: 3px 0;
-  color: #45658f;
+  color: #7c385e;
   font-size: 13px;
 }
 
@@ -1185,7 +1264,7 @@ footer small {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  color: #45658f;
+  color: #7c385e;
   font-size: 13px;
 }
 
@@ -1202,9 +1281,11 @@ footer small {
   width: min(calc(100% - 32px), 620px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  border-radius: 20px;
-  background: #edf6ff;
-  box-shadow: 0 24px 70px rgb(21 45 91 / 24%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 24px;
+  background: linear-gradient(155deg, rgba(255, 245, 250, 0.90), rgba(253, 228, 241, 0.85));
+  backdrop-filter: blur(26px);
+  box-shadow: 0 28px 72px rgba(131, 24, 67, 0.24);
   transform: translate(-50%, -50%);
 }
 
@@ -1228,13 +1309,14 @@ footer small {
 .receipt-paper {
   margin: 0 14px 14px;
   padding: 40px;
-  background: white;
-  color: #152d5b;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #4a1936;
 }
 
 .receipt-kicker {
   margin: 25px 0 5px;
-  color: #4d68ff;
+  color: #db2777;
   text-align: center;
   font-size: 11px;
   font-weight: 700;
@@ -1256,9 +1338,9 @@ footer small {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  border-top: 1px solid #d6e8ff;
-  border-bottom: 1px solid #d6e8ff;
-  color: #617ca4;
+  border-top: 1px solid #f9d0e4;
+  border-bottom: 1px solid #f9d0e4;
+  color: #8f4c70;
   font-size: 11px;
 }
 
@@ -1279,13 +1361,13 @@ footer small {
 .receipt-summary {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #d6e8ff;
+  border-top: 1px solid #f9d0e4;
 }
 
 .receipt-summary .receipt-total {
   margin-top: 8px;
   padding-top: 14px;
-  border-top: 2px solid #5f91ff;
+  border-top: 2px solid #ec4899;
   font-size: 18px;
 }
 
@@ -1295,13 +1377,13 @@ footer small {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
-  border-radius: 10px;
-  background: #f5f9ff;
+  border-radius: 12px;
+  background: #fff5fa;
 }
 
 .receipt-details h3 {
   margin: 0 0 7px;
-  color: #3447d8;
+  color: #be185d;
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1314,7 +1396,7 @@ footer small {
 
 .receipt-footer {
   margin: 28px 0 0;
-  color: #7189ad;
+  color: #9d5b7f;
   text-align: center;
   font-size: 11px;
 }
@@ -1326,10 +1408,12 @@ footer small {
   bottom: 24px;
   max-width: calc(100vw - 48px);
   padding: 14px 18px;
-  border-radius: 11px;
-  background: #24447a;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 14px;
+  background: rgba(131, 24, 67, 0.88);
+  backdrop-filter: blur(16px);
   color: white;
-  box-shadow: 0 12px 30px rgb(21 45 91 / 24%);
+  box-shadow: 0 14px 32px rgba(131, 24, 67, 0.28);
   font-size: 13px;
   animation: toast-in 180ms ease-out;
 }
@@ -1359,8 +1443,9 @@ footer small {
     flex-direction: column;
     gap: 15px;
     align-items: stretch;
-    background: white;
-    box-shadow: 0 18px 30px rgb(21 45 91 / 10%);
+    background: rgba(255, 248, 252, 0.94);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 18px 30px rgba(131, 24, 67, 0.12);
   }
 
   .nav--open {
@@ -1413,7 +1498,6 @@ footer small {
     grid-template-columns: 1fr;
     gap: 45px;
   }
-
 }
 
 @media (max-width: 620px) {
@@ -1627,6 +1711,7 @@ footer small {
 
 /* =========================================================
    Separate Admin Login & Admin Portal Scoped Styles (/admin)
+   Glass Pink Aesthetic
    ========================================================= */
 .admin-login-page {
   min-height: 100dvh;
@@ -1634,42 +1719,50 @@ footer small {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 80% 10%, rgba(150, 212, 245, 0.48), transparent 28rem),
-    linear-gradient(145deg, #eaf5ff 0%, #e7fafa 100%);
+    radial-gradient(circle at 18% 20%, rgba(244, 114, 182, 0.42), transparent 28rem),
+    radial-gradient(circle at 82% 18%, rgba(251, 113, 133, 0.34), transparent 26rem),
+    radial-gradient(circle at 50% 86%, rgba(249, 168, 212, 0.45), transparent 30rem),
+    linear-gradient(145deg, #fff4f9 0%, #fde2f0 50%, #fbcfe8 100%);
 }
 
 .admin-login-card {
-  width: min(100%, 430px);
+  width: min(100%, 435px);
   padding: 44px 36px 36px;
-  border: 1px solid #cfe6f3;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 22px 45px rgba(18, 95, 196, 0.12);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: var(--glass-shadow);
 }
 
 .admin-portal {
-  --sky-50: #e7fafa;
-  --sky-200: #96d4f5;
-  --sky-400: #4bb7f4;
-  --blue-500: #1689f4;
-  --blue-700: #125fc4;
+  --pink-50: #fff5fa;
+  --pink-200: #fbcfe8;
+  --pink-400: #f472b6;
+  --pink-500: #ec4899;
+  --pink-700: #be185d;
   min-height: 100dvh;
   background:
-    radial-gradient(circle at 86% 5%, rgba(150, 212, 245, 0.42), transparent 28rem),
-    linear-gradient(145deg, #f4fbff 0%, var(--sky-50) 100%);
-  color: #284e70;
+    radial-gradient(circle at 18% 12%, rgba(244, 114, 182, 0.30), transparent 30rem),
+    radial-gradient(circle at 86% 8%, rgba(251, 113, 133, 0.25), transparent 28rem),
+    radial-gradient(circle at 80% 88%, rgba(249, 168, 212, 0.35), transparent 32rem),
+    linear-gradient(145deg, #fff6fa 0%, #fde7f3 55%, #fce1ef 100%);
+  color: #4a1936;
 }
 
 .admin-portal .panel {
-  border: 1px solid #cfe6f3;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 8px 30px rgba(18, 95, 196, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 20px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 240, 248, 0.60) 100%);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  box-shadow: 0 12px 34px rgba(219, 39, 119, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.90);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
 .admin-portal .panel:hover {
-  box-shadow: 0 14px 34px rgba(18, 95, 196, 0.1);
+  box-shadow: 0 16px 40px rgba(219, 39, 119, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .admin-portal .primary-button {
@@ -1678,32 +1771,35 @@ footer small {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 0;
-  border-radius: 12px;
-  background: #1689f4;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 13px;
+  background: linear-gradient(135deg, #f472b6 0%, #ec4899 52%, #db2777 100%);
   padding: 0 16px;
   color: #fff;
   font-size: 13px;
   font-weight: 700;
-  box-shadow: 0 8px 20px rgba(22, 137, 244, 0.24);
-  transition: transform 160ms ease, background 160ms ease;
+  box-shadow: 0 10px 22px rgba(219, 39, 119, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 160ms ease, filter 160ms ease;
 }
 
 .admin-portal .primary-button:hover {
-  background: #125fc4;
+  filter: brightness(0.96);
   transform: translateY(-1px);
 }
 
 .admin-portal .brand-sidebar {
   background:
-    radial-gradient(circle at 20% 8%, rgba(75, 183, 244, 0.32), transparent 12rem),
-    linear-gradient(165deg, var(--blue-700) 0%, #1689f4 52%, var(--blue-500) 100%);
-  box-shadow: 8px 0 28px rgba(18, 95, 196, 0.2);
+    radial-gradient(circle at 20% 8%, rgba(255, 255, 255, 0.30), transparent 13rem),
+    linear-gradient(168deg, rgba(190, 24, 93, 0.90) 0%, rgba(219, 39, 119, 0.86) 52%, rgba(244, 114, 182, 0.84) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-right: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 8px 0 32px rgba(190, 24, 93, 0.20);
 }
 
 .admin-portal .nav-icon-active {
-  filter: brightness(0) saturate(100%) invert(44%) sepia(97%) saturate(3123%)
-    hue-rotate(194deg) brightness(101%) contrast(91%);
+  filter: brightness(0) saturate(100%) invert(24%) sepia(87%) saturate(3741%)
+    hue-rotate(318deg) brightness(91%) contrast(94%);
 }
 
 .admin-portal .nav-icon-inactive {
@@ -1729,25 +1825,25 @@ footer small {
 }
 
 .admin-portal .product-status-in-stock {
-  background: #e7f8f1;
-  color: #41aa84;
+  background: rgba(231, 248, 241, 0.9);
+  color: #2f8564;
 }
 
 .admin-portal .product-status-low-stock {
-  background: #fff4dd;
-  color: #d69a35;
+  background: rgba(255, 244, 221, 0.9);
+  color: #c27d18;
 }
 
 .admin-portal .product-status-out-of-stock {
-  background: #ffe7ed;
-  color: #ee6686;
+  background: rgba(255, 228, 238, 0.9);
+  color: #db2777;
 }
 
 .admin-portal .form-label {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #456987;
+  color: #6b274e;
   font-size: 11px;
   font-weight: 700;
 }
@@ -1755,18 +1851,25 @@ footer small {
 .admin-portal .form-input {
   width: 100%;
   height: 42px;
-  border: 1px solid #b9d9eb;
-  border-radius: 10px;
-  background: #f4fbff;
+  border: 1px solid rgba(244, 114, 182, 0.42);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
   padding: 0 12px;
-  color: #284e70;
+  color: #4a1936;
   font-size: 13px;
   outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.admin-portal .form-input::placeholder {
+  color: #b87c9c;
 }
 
 .admin-portal .form-input:focus {
-  border-color: #1689f4;
-  box-shadow: 0 0 0 3px rgba(22, 137, 244, 0.16);
+  border-color: #ec4899;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18);
 }
 
 .admin-portal .quantity-button {
@@ -1775,16 +1878,16 @@ footer small {
   height: 28px;
   align-items: center;
   justify-content: center;
-  border: 1px solid #b9d9eb;
+  border: 1px solid #f5bfd8;
   border-radius: 8px;
-  background: #fff;
-  color: #1689f4;
+  background: rgba(255, 255, 255, 0.8);
+  color: #db2777;
   font-weight: 700;
   transition: background 150ms ease;
 }
 
 .admin-portal .quantity-button:hover {
-  background: #e2f4fd;
+  background: #fde7f3;
 }
 
 .status-pill {
@@ -1803,13 +1906,13 @@ footer small {
 }
 
 .status-pill-processing {
-  background: #e2f4fd;
-  color: #125fc4;
+  background: #fce7f3;
+  color: #be185d;
 }
 
 .status-pill-shipped {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: #f5e8ff;
+  color: #7e22ce;
 }
 
 .status-pill-completed {
@@ -1818,6 +1921,6 @@ footer small {
 }
 
 .status-pill-cancelled {
-  background: #ffe7ed;
+  background: #ffe4ec;
   color: #d63a5f;
 }

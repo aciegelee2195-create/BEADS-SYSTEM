@@ -369,7 +369,7 @@ export function AdminPortal({
       {mobileOpen && (
         <button
           aria-label="Close navigation"
-          className="fixed inset-0 z-30 bg-[#12345b]/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-[#4a1936]/35 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -402,7 +402,7 @@ export function AdminPortal({
                   }}
                   className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
                     isActive
-                      ? "bg-white text-[#125fc4] shadow-md"
+                      ? "bg-white text-[#be185d] shadow-md"
                       : "text-white/85 hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -437,16 +437,16 @@ export function AdminPortal({
 
       {/* Main Content */}
       <div className="min-h-dvh lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#cfe6f3]/80 bg-[#e7fafa]/85 px-4 backdrop-blur-xl sm:px-7 lg:px-9">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/80 bg-white/60 px-4 shadow-[0_6px_24px_rgba(219,39,119,0.07)] backdrop-blur-2xl sm:px-7 lg:px-9">
           <button
             aria-label="Open navigation"
-            className="flex size-10 items-center justify-center rounded-xl bg-white text-[#1689f4] shadow-sm lg:hidden"
+            className="flex size-10 items-center justify-center rounded-xl bg-white text-[#ec4899] shadow-sm lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             ☰
           </button>
           <div className="flex items-center gap-3">
-            <p className="text-sm font-bold text-[#12345b]">{active}</p>
+            <p className="text-sm font-bold text-[#4a1936]">{active}</p>
             {notice && (
               <span className="rounded-full bg-[#e5f5ee] px-3 py-1 text-xs font-bold text-[#2f7a5d]">
                 {notice}
@@ -457,7 +457,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={loadAll}
-              className="rounded-xl border border-[#b9d9eb] bg-white px-3 py-1.5 text-xs font-bold text-[#125fc4] hover:bg-[#f4fbff]"
+              className="rounded-xl border border-[#f5bfd8] bg-white px-3 py-1.5 text-xs font-bold text-[#be185d] hover:bg-[#fff5fa]"
             >
               Refresh
             </button>
@@ -472,10 +472,10 @@ export function AdminPortal({
                 src={user.avatar || "/assets/angel-lou-castro.png"}
               />
               <span className="hidden sm:block">
-                <span className="block text-xs font-bold text-[#284e70]">
+                <span className="block text-xs font-bold text-[#6b274e]">
                   {user.name}
                 </span>
-                <span className="mt-0.5 block text-[10px] uppercase text-[#829ab0]">
+                <span className="mt-0.5 block text-[10px] uppercase text-[#9d5b7f]">
                   {user.role}
                 </span>
               </span>
@@ -488,10 +488,10 @@ export function AdminPortal({
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     MiniLikha Back-Office
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
                     Admin Overview
                   </h1>
                 </div>
@@ -506,10 +506,10 @@ export function AdminPortal({
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="panel p-5">
-                  <p className="text-xs font-semibold text-[#6f8ca8]">
+                  <p className="text-xs font-semibold text-[#9d5b7f]">
                     Total Sales Revenue
                   </p>
-                  <p className="mt-2 text-2xl font-bold text-[#12345b]">
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
                     ₱{(dashboard?.metrics.totalSales || 0).toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-[#41aa84]">
@@ -517,35 +517,35 @@ export function AdminPortal({
                   </p>
                 </div>
                 <div className="panel p-5">
-                  <p className="text-xs font-semibold text-[#6f8ca8]">
+                  <p className="text-xs font-semibold text-[#9d5b7f]">
                     Pending Verification
                   </p>
                   <p className="mt-2 text-2xl font-bold text-[#d63a5f]">
                     {dashboard?.metrics.pendingVerification || 0}
                   </p>
-                  <p className="mt-1 text-xs text-[#6f8ca8]">
+                  <p className="mt-1 text-xs text-[#9d5b7f]">
                     Bank / GCash receipts to check
                   </p>
                 </div>
                 <div className="panel p-5">
-                  <p className="text-xs font-semibold text-[#6f8ca8]">
+                  <p className="text-xs font-semibold text-[#9d5b7f]">
                     Active Orders
                   </p>
-                  <p className="mt-2 text-2xl font-bold text-[#1689f4]">
+                  <p className="mt-2 text-2xl font-bold text-[#ec4899]">
                     {dashboard?.metrics.pendingOrders || 0}
                   </p>
-                  <p className="mt-1 text-xs text-[#6f8ca8]">
+                  <p className="mt-1 text-xs text-[#9d5b7f]">
                     Out of {dashboard?.metrics.totalOrders || 0} total orders
                   </p>
                 </div>
                 <div className="panel p-5">
-                  <p className="text-xs font-semibold text-[#6f8ca8]">
+                  <p className="text-xs font-semibold text-[#9d5b7f]">
                     Registered Customers
                   </p>
-                  <p className="mt-2 text-2xl font-bold text-[#12345b]">
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
                     {dashboard?.metrics.totalCustomers || 0}
                   </p>
-                  <p className="mt-1 text-xs text-[#6f8ca8]">
+                  <p className="mt-1 text-xs text-[#9d5b7f]">
                     Accounts synced with storefront
                   </p>
                 </div>
@@ -553,21 +553,21 @@ export function AdminPortal({
 
               <div className="grid gap-6 lg:grid-cols-3">
                 <div className="panel overflow-hidden lg:col-span-2">
-                  <div className="flex items-center justify-between border-b border-[#e5f1f8] px-5 py-4">
-                    <h2 className="text-sm font-bold text-[#12345b]">
+                  <div className="flex items-center justify-between border-b border-[#fce4f1] px-5 py-4">
+                    <h2 className="text-sm font-bold text-[#4a1936]">
                       Recent Customer Orders & Receipts
                     </h2>
                     <button
                       type="button"
                       onClick={() => setActive("Sales Management")}
-                      className="text-xs font-bold text-[#1689f4] hover:underline"
+                      className="text-xs font-bold text-[#ec4899] hover:underline"
                     >
                       View all
                     </button>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                      <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                         <tr>
                           <th className="table-cell">Order #</th>
                           <th className="table-cell">Customer</th>
@@ -577,23 +577,23 @@ export function AdminPortal({
                           <th className="table-cell">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#eef6fb]">
+                      <tbody className="divide-y divide-[#fdf0f7]">
                         {(dashboard?.recentOrders || []).map((order) => (
-                          <tr key={order.id} className="hover:bg-[#f9fdff]">
-                            <td className="table-cell font-bold text-[#12345b]">
+                          <tr key={order.id} className="hover:bg-[#fff8fc]">
+                            <td className="table-cell font-bold text-[#4a1936]">
                               {order.order_number}
                             </td>
                             <td className="table-cell">
                               <div className="font-semibold">
                                 {order.customer_name}
                               </div>
-                              <div className="text-[11px] text-[#829ab0]">
+                              <div className="text-[11px] text-[#9d5b7f]">
                                 {order.customer_email}
                               </div>
                             </td>
                             <td className="table-cell">
                               <div>{order.payment_method}</div>
-                              <div className="text-[11px] text-[#829ab0]">
+                              <div className="text-[11px] text-[#9d5b7f]">
                                 {order.payment_status}
                               </div>
                             </td>
@@ -611,7 +611,7 @@ export function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => openOrderReceipt(order)}
-                                className="rounded-lg bg-[#e2f4fd] px-3 py-1.5 text-[11px] font-bold text-[#125fc4] hover:bg-[#cdebfb]"
+                                className="rounded-lg bg-[#fde7f3] px-3 py-1.5 text-[11px] font-bold text-[#be185d] hover:bg-[#fbcfe8]"
                               >
                                 Check Receipt
                               </button>
@@ -625,33 +625,33 @@ export function AdminPortal({
 
                 <div className="panel p-5">
                   <div className="flex items-center justify-between pb-3">
-                    <h2 className="text-sm font-bold text-[#12345b]">
+                    <h2 className="text-sm font-bold text-[#4a1936]">
                       Low Stock Alerts
                     </h2>
                     <button
                       type="button"
                       onClick={() => setActive("Inventory")}
-                      className="text-xs font-bold text-[#1689f4] hover:underline"
+                      className="text-xs font-bold text-[#ec4899] hover:underline"
                     >
                       Restock
                     </button>
                   </div>
                   <div className="space-y-3">
                     {(dashboard?.lowStockProducts || []).length === 0 ? (
-                      <p className="text-xs text-[#6f8ca8]">
+                      <p className="text-xs text-[#9d5b7f]">
                         All products are well-stocked.
                       </p>
                     ) : (
                       dashboard?.lowStockProducts.map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center justify-between rounded-xl border border-[#eef6fb] p-3"
+                          className="flex items-center justify-between rounded-xl border border-[#fdf0f7] p-3"
                         >
                           <div>
-                            <p className="text-xs font-bold text-[#12345b]">
+                            <p className="text-xs font-bold text-[#4a1936]">
                               {p.name}
                             </p>
-                            <p className="text-[11px] text-[#829ab0]">
+                            <p className="text-[11px] text-[#9d5b7f]">
                               {p.sku}
                             </p>
                           </div>
@@ -671,10 +671,10 @@ export function AdminPortal({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Admin-Only Order & Receipt Processing
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
                     Sales Management
                   </h1>
                 </div>
@@ -694,8 +694,8 @@ export function AdminPortal({
                     onClick={() => setSalesStatusFilter(status)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                       salesStatusFilter === status
-                        ? "bg-[#1689f4] text-white"
-                        : "bg-white text-[#456987] hover:bg-[#e2f4fd]"
+                        ? "bg-[#ec4899] text-white"
+                        : "bg-white text-[#6b274e] hover:bg-[#fde7f3]"
                     }`}
                   >
                     {status}
@@ -706,7 +706,7 @@ export function AdminPortal({
               <div className="panel overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="table-cell">Order #</th>
                         <th className="table-cell">Customer</th>
@@ -718,17 +718,17 @@ export function AdminPortal({
                         <th className="table-cell">Receipt</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#eef6fb]">
+                    <tbody className="divide-y divide-[#fdf0f7]">
                       {filteredOrders.map((order) => (
-                        <tr key={order.id} className="hover:bg-[#f9fdff]">
-                          <td className="table-cell font-bold text-[#12345b]">
+                        <tr key={order.id} className="hover:bg-[#fff8fc]">
+                          <td className="table-cell font-bold text-[#4a1936]">
                             {order.order_number}
                           </td>
                           <td className="table-cell">
                             <div className="font-semibold">
                               {order.customer_name}
                             </div>
-                            <div className="text-[11px] text-[#829ab0]">
+                            <div className="text-[11px] text-[#9d5b7f]">
                               {order.customer_email}
                             </div>
                           </td>
@@ -741,14 +741,14 @@ export function AdminPortal({
                               {order.payment_method}
                               {order.bank_name ? ` · ${order.bank_name}` : ""}
                             </div>
-                            <div className="text-[11px] text-[#829ab0]">
+                            <div className="text-[11px] text-[#9d5b7f]">
                               {order.payment_status}
                               {order.payment_reference
                                 ? ` · ${order.payment_reference}`
                                 : ""}
                             </div>
                           </td>
-                          <td className="table-cell font-bold text-[#12345b]">
+                          <td className="table-cell font-bold text-[#4a1936]">
                             ₱{order.total.toFixed(2)}
                           </td>
                           <td className="table-cell">
@@ -758,14 +758,14 @@ export function AdminPortal({
                               {order.order_status}
                             </span>
                           </td>
-                          <td className="table-cell text-[#6f8ca8]">
+                          <td className="table-cell text-[#9d5b7f]">
                             {new Date(order.placed_at).toLocaleDateString()}
                           </td>
                           <td className="table-cell">
                             <button
                               type="button"
                               onClick={() => openOrderReceipt(order)}
-                              className="rounded-lg bg-[#1689f4] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#125fc4]"
+                              className="rounded-lg bg-[#ec4899] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#be185d]"
                             >
                               Inspect & Process
                             </button>
@@ -783,10 +783,10 @@ export function AdminPortal({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Synced Storefront Catalog
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
                     Products
                   </h1>
                 </div>
@@ -829,7 +829,7 @@ export function AdminPortal({
               <div className="panel overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="product-cell">Product</th>
                         <th className="product-cell">SKU</th>
@@ -840,9 +840,9 @@ export function AdminPortal({
                         <th className="product-cell">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#eef6fb]">
+                    <tbody className="divide-y divide-[#fdf0f7]">
                       {filteredProducts.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#f9fdff]">
+                        <tr key={p.id} className="hover:bg-[#fff8fc]">
                           <td className="product-cell">
                             <div className="flex items-center gap-3">
                               <img
@@ -850,12 +850,12 @@ export function AdminPortal({
                                 alt=""
                                 className="size-10 rounded-lg object-cover"
                               />
-                              <span className="font-bold text-[#12345b]">
+                              <span className="font-bold text-[#4a1936]">
                                 {p.name}
                               </span>
                             </div>
                           </td>
-                          <td className="product-cell text-[#6f8ca8]">
+                          <td className="product-cell text-[#9d5b7f]">
                             {p.sku}
                           </td>
                           <td className="product-cell">{p.category}</td>
@@ -875,7 +875,7 @@ export function AdminPortal({
                                 setEditingProduct(p)
                                 setProductModalOpen(true)
                               }}
-                              className="mr-2 rounded-lg bg-[#e2f4fd] px-2.5 py-1 text-[11px] font-bold text-[#125fc4]"
+                              className="mr-2 rounded-lg bg-[#fde7f3] px-2.5 py-1 text-[11px] font-bold text-[#be185d]"
                             >
                               Edit
                             </button>
@@ -893,10 +893,10 @@ export function AdminPortal({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Registered Accounts
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
                     Customers
                   </h1>
                 </div>
@@ -911,7 +911,7 @@ export function AdminPortal({
               <div className="panel overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="table-cell">Account ID</th>
                         <th className="table-cell">Customer</th>
@@ -922,17 +922,17 @@ export function AdminPortal({
                         <th className="table-cell">Credentials</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#eef6fb]">
+                    <tbody className="divide-y divide-[#fdf0f7]">
                       {filteredCustomers.map((c) => (
-                        <tr key={c.id} className="hover:bg-[#f9fdff]">
-                          <td className="table-cell font-bold text-[#125fc4]">
+                        <tr key={c.id} className="hover:bg-[#fff8fc]">
+                          <td className="table-cell font-bold text-[#be185d]">
                             #USR-{String(c.id).padStart(4, "0")}
                           </td>
                           <td className="table-cell">
-                            <div className="font-bold text-[#12345b]">
+                            <div className="font-bold text-[#4a1936]">
                               {c.name}
                             </div>
-                            <div className="text-[11px] text-[#829ab0]">
+                            <div className="text-[11px] text-[#9d5b7f]">
                               {c.email}
                             </div>
                           </td>
@@ -945,14 +945,14 @@ export function AdminPortal({
                           <td className="table-cell font-bold">
                             {c.order_count}
                           </td>
-                          <td className="table-cell font-bold text-[#125fc4]">
+                          <td className="table-cell font-bold text-[#be185d]">
                             ₱{c.total_spent.toFixed(2)}
                           </td>
                           <td className="table-cell">
                             <button
                               type="button"
                               onClick={() => setSelectedCustomer(c)}
-                              className="rounded-lg bg-[#e2f4fd] px-3 py-1.5 text-[11px] font-bold text-[#125fc4] hover:bg-[#cdebfb]"
+                              className="rounded-lg bg-[#fde7f3] px-3 py-1.5 text-[11px] font-bold text-[#be185d] hover:bg-[#fbcfe8]"
                             >
                               View Info
                             </button>
@@ -970,10 +970,10 @@ export function AdminPortal({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Live Stock Control
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
                     Inventory
                   </h1>
                 </div>
@@ -988,7 +988,7 @@ export function AdminPortal({
               <div className="panel overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="table-cell">Item</th>
                         <th className="table-cell">SKU</th>
@@ -997,13 +997,13 @@ export function AdminPortal({
                         <th className="table-cell">Quantity</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#eef6fb]">
+                    <tbody className="divide-y divide-[#fdf0f7]">
                       {filteredInventory.map((p) => (
                         <tr key={p.id}>
-                          <td className="table-cell font-bold text-[#12345b]">
+                          <td className="table-cell font-bold text-[#4a1936]">
                             {p.name}
                           </td>
-                          <td className="table-cell text-[#6f8ca8]">{p.sku}</td>
+                          <td className="table-cell text-[#9d5b7f]">{p.sku}</td>
                           <td className="table-cell">{p.reorder_level}</td>
                           <td className="table-cell">
                             <span className={stockBadge(p).cls}>
@@ -1031,7 +1031,7 @@ export function AdminPortal({
                               </button>
                               <button
                                 type="button"
-                                className="ml-2 rounded-lg bg-[#e2f4fd] px-2.5 py-1 text-[11px] font-bold text-[#125fc4]"
+                                className="ml-2 rounded-lg bg-[#fde7f3] px-2.5 py-1 text-[11px] font-bold text-[#be185d]"
                                 onClick={() => adjustStock(p, 10)}
                               >
                                 +10
@@ -1051,10 +1051,10 @@ export function AdminPortal({
             <div className="reports-page space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Business Insights
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">Reports</h1>
+                  <h1 className="text-2xl font-bold text-[#4a1936]">Reports</h1>
                 </div>
                 <button
                   type="button"
@@ -1068,11 +1068,11 @@ export function AdminPortal({
               <div className="grid gap-4 md:grid-cols-3">
                 {Object.entries(paymentBreakdown).map(([method, stats]) => (
                   <div key={method} className="panel p-5">
-                    <p className="text-xs font-bold text-[#6f8ca8]">{method}</p>
-                    <p className="mt-2 text-2xl font-bold text-[#12345b]">
+                    <p className="text-xs font-bold text-[#9d5b7f]">{method}</p>
+                    <p className="mt-2 text-2xl font-bold text-[#4a1936]">
                       ₱{stats.total.toLocaleString()}
                     </p>
-                    <p className="mt-1 text-xs text-[#1689f4]">
+                    <p className="mt-1 text-xs text-[#ec4899]">
                       {stats.count} order(s)
                     </p>
                   </div>
@@ -1085,10 +1085,10 @@ export function AdminPortal({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Team & Account Access
                   </p>
-                  <h1 className="text-2xl font-bold text-[#12345b]">Users</h1>
+                  <h1 className="text-2xl font-bold text-[#4a1936]">Users</h1>
                 </div>
                 <button
                   type="button"
@@ -1100,7 +1100,7 @@ export function AdminPortal({
               </div>
               <div className="panel overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#f4fbff] text-[#6f8ca8]">
+                  <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                     <tr>
                       <th className="table-cell">Name</th>
                       <th className="table-cell">Email</th>
@@ -1108,14 +1108,14 @@ export function AdminPortal({
                       <th className="table-cell">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#eef6fb]">
+                  <tbody className="divide-y divide-[#fdf0f7]">
                     {users.map((u) => (
                       <tr key={u.id}>
-                        <td className="table-cell font-bold text-[#12345b]">
+                        <td className="table-cell font-bold text-[#4a1936]">
                           {u.name}
                         </td>
                         <td className="table-cell">{u.email}</td>
-                        <td className="table-cell uppercase font-bold text-[#1689f4]">
+                        <td className="table-cell uppercase font-bold text-[#ec4899]">
                           {u.role}
                         </td>
                         <td className="table-cell">{u.status}</td>
@@ -1129,7 +1129,7 @@ export function AdminPortal({
 
           {active === "Settings" && (
             <div className="panel max-w-xl p-6">
-              <h1 className="text-xl font-bold text-[#12345b]">
+              <h1 className="text-xl font-bold text-[#4a1936]">
                 Admin Profile Settings
               </h1>
               <form
@@ -1173,74 +1173,74 @@ export function AdminPortal({
       {/* Admin Order Receipt Inspection & Processing Modal */}
       {selectedOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12345b]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-[#e5f1f8] pb-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+            <div className="flex items-start justify-between border-b border-[#fce4f1] pb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                   Official Order Receipt · Admin Review
                 </p>
-                <h2 className="text-xl font-bold text-[#12345b]">
+                <h2 className="text-xl font-bold text-[#4a1936]">
                   {selectedOrder.order_number}
                 </h2>
-                <p className="text-xs text-[#6f8ca8]">
+                <p className="text-xs text-[#9d5b7f]">
                   Placed {new Date(selectedOrder.placed_at).toLocaleString()}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="rounded-lg bg-[#f4fbff] px-3 py-1.5 text-xs font-bold text-[#456987]"
+                className="rounded-lg bg-[#fff5fa] px-3 py-1.5 text-xs font-bold text-[#6b274e]"
               >
                 Close
               </button>
             </div>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl bg-[#f4fbff] p-4 text-xs space-y-1">
+              <div className="rounded-xl bg-[#fff5fa] p-4 text-xs space-y-1">
                 <div className="flex items-center justify-between">
-                  <p className="font-bold text-[#12345b]">
+                  <p className="font-bold text-[#4a1936]">
                     Customer Credentials & Shipping
                   </p>
-                  <span className="rounded bg-[#e2f4fd] px-2 py-0.5 text-[10px] font-bold text-[#125fc4]">
+                  <span className="rounded bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
                     #USR-{String(selectedOrder.user_id).padStart(4, "0")}
                   </span>
                 </div>
-                <p className="font-semibold text-[#12345b]">
+                <p className="font-semibold text-[#4a1936]">
                   {selectedOrder.customer_name}
                 </p>
-                <p className="text-[#6f8ca8]">{selectedOrder.customer_email}</p>
-                <p className="text-[#6f8ca8]">{selectedOrder.customer_phone}</p>
+                <p className="text-[#9d5b7f]">{selectedOrder.customer_email}</p>
+                <p className="text-[#9d5b7f]">{selectedOrder.customer_phone}</p>
                 {selectedOrder.customer_id_info && (
-                  <p className="text-[11px] font-semibold text-[#125fc4]">
+                  <p className="text-[11px] font-semibold text-[#be185d]">
                     ID Credential: {selectedOrder.customer_id_info}
                   </p>
                 )}
-                <div className="mt-2 border-t border-[#dceef8] pt-2">
-                  <p className="font-semibold text-[#125fc4]">
+                <div className="mt-2 border-t border-[#fbd9ec] pt-2">
+                  <p className="font-semibold text-[#be185d]">
                     Shipping ({selectedOrder.shipping_method})
                   </p>
                   <p>{selectedOrder.shipping_address}</p>
                   {selectedOrder.delivery_notes && (
-                    <p className="text-[#6f8ca8]">
+                    <p className="text-[#9d5b7f]">
                       Landmark / Notes: {selectedOrder.delivery_notes}
                     </p>
                   )}
                   {selectedOrder.account_address &&
                     selectedOrder.account_address !==
                       selectedOrder.shipping_address && (
-                      <p className="mt-1 text-[11px] text-[#829ab0]">
+                      <p className="mt-1 text-[11px] text-[#9d5b7f]">
                         Account Address: {selectedOrder.account_address}
                       </p>
                     )}
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#f4fbff] p-4 text-xs">
-                <p className="font-bold text-[#12345b]">Payment Details</p>
+              <div className="rounded-xl bg-[#fff5fa] p-4 text-xs">
+                <p className="font-bold text-[#4a1936]">Payment Details</p>
                 <p className="mt-1 font-semibold">
                   {selectedOrder.payment_method}
                   {selectedOrder.bank_name
@@ -1254,7 +1254,7 @@ export function AdminPortal({
                 )}
                 <p className="mt-1">
                   Payment Status:{" "}
-                  <strong className="text-[#125fc4]">
+                  <strong className="text-[#be185d]">
                     {selectedOrder.payment_status}
                   </strong>
                 </p>
@@ -1264,15 +1264,15 @@ export function AdminPortal({
                     <img
                       src={selectedOrder.payment_proof}
                       alt="Payment proof"
-                      className="max-h-32 rounded-lg border border-[#cfe6f3] object-contain"
+                      className="max-h-32 rounded-lg border border-[#f8cce0] object-contain"
                     />
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="mt-4 rounded-xl border border-[#e5f1f8] p-4 text-xs">
-              <p className="mb-2 font-bold text-[#12345b]">Ordered Items</p>
+            <div className="mt-4 rounded-xl border border-[#fce4f1] p-4 text-xs">
+              <p className="mb-2 font-bold text-[#4a1936]">Ordered Items</p>
               <div className="space-y-2">
                 {selectedOrder.items.map((item) => (
                   <div
@@ -1286,12 +1286,12 @@ export function AdminPortal({
                   </div>
                 ))}
               </div>
-              <div className="mt-3 space-y-1 border-t border-[#e5f1f8] pt-3">
-                <div className="flex justify-between text-[#6f8ca8]">
+              <div className="mt-3 space-y-1 border-t border-[#fce4f1] pt-3">
+                <div className="flex justify-between text-[#9d5b7f]">
                   <span>Subtotal</span>
                   <span>₱{selectedOrder.subtotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-[#6f8ca8]">
+                <div className="flex justify-between text-[#9d5b7f]">
                   <span>Shipping</span>
                   <span>
                     {selectedOrder.shipping_fee
@@ -1299,7 +1299,7 @@ export function AdminPortal({
                       : "Free"}
                   </span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-[#12345b]">
+                <div className="flex justify-between text-sm font-bold text-[#4a1936]">
                   <span>Total</span>
                   <span>₱{selectedOrder.total.toFixed(2)}</span>
                 </div>
@@ -1307,9 +1307,9 @@ export function AdminPortal({
             </div>
 
             {/* Admin Processing Controls */}
-            <div className="mt-5 space-y-4 rounded-xl border border-[#b9d9eb] bg-[#f9fdff] p-4">
+            <div className="mt-5 space-y-4 rounded-xl border border-[#f5bfd8] bg-[#fff8fc] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#125fc4]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#be185d]">
                   Process Order & Payment
                 </p>
                 {selectedOrder.payment_status !== "Paid" && (
@@ -1401,21 +1401,21 @@ export function AdminPortal({
       {/* Add/Edit Product Modal */}
       {productModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12345b]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-[#12345b]">
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+            <h2 className="text-lg font-bold text-[#4a1936]">
               {editingProduct ? "Edit Product" : "Add Product to Store"}
             </h2>
-            <p className="mt-0.5 text-xs text-[#6487a5]">
+            <p className="mt-0.5 text-xs text-[#9d5b7f]">
               Product picture is uploaded to your Supabase Storage bucket and saved to the database.
             </p>
             <form onSubmit={handleSaveProduct} className="mt-4 space-y-3">
-              <div className="rounded-xl border border-dashed border-[#8cc5ea] bg-[#f4fbff] p-3.5">
+              <div className="rounded-xl border border-dashed border-[#f48fb8] bg-[#fff5fa] p-3.5">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#cfe6f3] bg-white">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#f8cce0] bg-white">
                     {productImagePreview ? (
                       <img
                         src={productImagePreview}
@@ -1423,21 +1423,21 @@ export function AdminPortal({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span className="px-2 text-center text-[10px] font-bold text-[#7898b2]">
+                      <span className="px-2 text-center text-[10px] font-bold text-[#9d5b7f]">
                         No Photo Yet
                       </span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-[#284e70]">
+                    <span className="block text-xs font-bold text-[#6b274e]">
                       Product Picture {editingProduct ? "" : "*"}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[#5d809e]">
+                    <span className="mt-0.5 block text-[11px] text-[#9d5b7f]">
                       {productImageFileName
                         ? `Selected: ${productImageFileName}`
                         : "Upload JPG, PNG, or WebP (stored in Supabase bucket)"}
                     </span>
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1689f4] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#125fc4]">
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#ec4899] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#be185d]">
                       <span>{productImagePreview ? "Change Picture" : "Choose Picture"}</span>
                       <input
                         type="file"
@@ -1560,7 +1560,7 @@ export function AdminPortal({
                     setProductModalOpen(false)
                     setEditingProduct(null)
                   }}
-                  className="rounded-xl border border-[#b9d9eb] px-4 py-2 text-xs font-bold text-[#456987]"
+                  className="rounded-xl border border-[#f5bfd8] px-4 py-2 text-xs font-bold text-[#6b274e]"
                 >
                   Cancel
                 </button>
@@ -1580,12 +1580,12 @@ export function AdminPortal({
       {/* Invite User Modal */}
       {inviteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12345b]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-[#12345b]">
+          <div className="w-full max-w-md rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+            <h2 className="text-lg font-bold text-[#4a1936]">
               Add Team Member
             </h2>
             <form
@@ -1637,7 +1637,7 @@ export function AdminPortal({
                 <button
                   type="button"
                   onClick={() => setInviteOpen(false)}
-                  className="rounded-xl border border-[#b9d9eb] px-4 py-2 text-xs font-bold text-[#456987]"
+                  className="rounded-xl border border-[#f5bfd8] px-4 py-2 text-xs font-bold text-[#6b274e]"
                 >
                   Cancel
                 </button>
@@ -1654,7 +1654,7 @@ export function AdminPortal({
       {logoutOpen && (
         <div
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12345b]/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/65 p-4"
           role="dialog"
         >
           <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
@@ -1663,10 +1663,10 @@ export function AdminPortal({
               className="mx-auto h-14 w-40 object-contain"
               src="/assets/32708.png"
             />
-            <h2 className="mt-5 text-lg font-bold text-[#12345b]">
+            <h2 className="mt-5 text-lg font-bold text-[#4a1936]">
               Are you sure you want to log out?
             </h2>
-            <p className="mx-auto mt-3 max-w-sm text-xs leading-5 text-[#6f8ca8]">
+            <p className="mx-auto mt-3 max-w-sm text-xs leading-5 text-[#9d5b7f]">
               Logging out will end your current MiniLikha Admin session.
             </p>
             <button
@@ -1679,7 +1679,7 @@ export function AdminPortal({
               Yes, Log Out
             </button>
             <button
-              className="mt-3 w-full rounded-xl border border-[#b5d9eb] py-3 text-xs font-bold text-[#456987]"
+              className="mt-3 w-full rounded-xl border border-[#f5bfd8] py-3 text-xs font-bold text-[#6b274e]"
               onClick={() => setLogoutOpen(false)}
             >
               Cancel
@@ -1691,38 +1691,38 @@ export function AdminPortal({
       {selectedCustomer && (
         <div
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12345b]/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 backdrop-blur-sm p-4"
           role="dialog"
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-[#e5f1f8] pb-3">
+          <div className="w-full max-w-lg rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+            <div className="flex items-start justify-between border-b border-[#fce4f1] pb-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#1689f4]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                   Customer Credentials · #USR-
                   {String(selectedCustomer.id).padStart(4, "0")}
                 </p>
-                <h2 className="text-lg font-bold text-[#12345b]">
+                <h2 className="text-lg font-bold text-[#4a1936]">
                   {selectedCustomer.name}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="rounded-lg bg-[#f4fbff] px-3 py-1.5 text-xs font-bold text-[#456987]"
+                className="rounded-lg bg-[#fff5fa] px-3 py-1.5 text-xs font-bold text-[#6b274e]"
               >
                 Close
               </button>
             </div>
             <div className="mt-4 space-y-3 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-[#f4fbff] p-3">
-                  <p className="font-bold text-[#12345b]">Contact Info</p>
+                <div className="rounded-xl bg-[#fff5fa] p-3">
+                  <p className="font-bold text-[#4a1936]">Contact Info</p>
                   <p className="mt-1">Email: {selectedCustomer.email}</p>
                   <p>Phone: {selectedCustomer.phone || "—"}</p>
                   <p>Status: {selectedCustomer.status}</p>
                 </div>
-                <div className="rounded-xl bg-[#f4fbff] p-3">
-                  <p className="font-bold text-[#12345b]">Identity Credential</p>
+                <div className="rounded-xl bg-[#fff5fa] p-3">
+                  <p className="font-bold text-[#4a1936]">Identity Credential</p>
                   <p className="mt-1">
                     ID Type: {selectedCustomer.id_type || "Not provided"}
                   </p>
@@ -1733,8 +1733,8 @@ export function AdminPortal({
                   </p>
                 </div>
               </div>
-              <div className="rounded-xl bg-[#f4fbff] p-3">
-                <p className="font-bold text-[#12345b]">
+              <div className="rounded-xl bg-[#fff5fa] p-3">
+                <p className="font-bold text-[#4a1936]">
                   Registered Shipping Address
                 </p>
                 <p className="mt-1">
@@ -1753,13 +1753,13 @@ export function AdminPortal({
                 </p>
                 <p>Landmark / Notes: {selectedCustomer.landmark || "—"}</p>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-[#e5f1f8] px-4 py-3">
+              <div className="flex items-center justify-between rounded-xl border border-[#fce4f1] px-4 py-3">
                 <span>
                   Total Orders: <strong>{selectedCustomer.order_count}</strong>
                 </span>
                 <span>
                   Total Spent:{" "}
-                  <strong className="text-[#125fc4]">
+                  <strong className="text-[#be185d]">
                     ₱{selectedCustomer.total_spent.toFixed(2)}
                   </strong>
                 </span>

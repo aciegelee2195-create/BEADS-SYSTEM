@@ -5,7 +5,7 @@ import { Storefront } from "./components/Storefront"
 import type { User } from "./types"
 
 /* ============================================================================
-   1. CUSTOMER LOGIN / SIGN-UP PAGE ("/")
+   1. CUSTOMER LOGIN / SIGN-UP PAGE ("/") — Glass Pink Theme
    ============================================================================ */
 function CustomerLoginScreen({
   onAuthSuccess,
@@ -71,7 +71,7 @@ function CustomerLoginScreen({
           {mode === "login" ? "MiniLikha Customer Shop" : "Create Customer Account"}
         </h1>
 
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#f5f9ff] p-1">
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-white/80 bg-white/55 p-1 backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
@@ -80,8 +80,8 @@ function CustomerLoginScreen({
             }}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               mode === "login"
-                ? "bg-white text-[#152d5b] shadow-sm"
-                : "text-[#5f789d]"
+                ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
+                : "text-[#9d5b7f] hover:text-[#6b274e]"
             }`}
           >
             Customer Sign In
@@ -96,8 +96,8 @@ function CustomerLoginScreen({
             }}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               mode === "register"
-                ? "bg-white text-[#152d5b] shadow-sm"
-                : "text-[#5f789d]"
+                ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
+                : "text-[#9d5b7f] hover:text-[#6b274e]"
             }`}
           >
             Sign Up
@@ -216,7 +216,7 @@ function CustomerLoginScreen({
                 setEmail("amelia@minilikha.com")
                 setPassword("customer123")
               }}
-              className="flex-1 rounded-lg border border-[#bed7ff] bg-[#f5f9ff] px-2.5 py-2 text-[11px] font-semibold text-[#152d5b] hover:bg-[#eaf3ff]"
+              className="flex-1 rounded-xl border border-white/80 bg-white/60 px-2.5 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
             >
               Demo Customer (Amelia)
             </button>
@@ -226,7 +226,7 @@ function CustomerLoginScreen({
                 setEmail("sofia@minilikha.com")
                 setPassword("customer123")
               }}
-              className="flex-1 rounded-lg border border-[#bed7ff] bg-[#f5f9ff] px-2.5 py-2 text-[11px] font-semibold text-[#152d5b] hover:bg-[#eaf3ff]"
+              className="flex-1 rounded-xl border border-white/80 bg-white/60 px-2.5 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
             >
               Demo Customer (Sofia)
             </button>
@@ -243,7 +243,7 @@ function CustomerLoginScreen({
 }
 
 /* ============================================================================
-   2. SEPARATE ADMIN LOGIN PAGE ("/admin")
+   2. SEPARATE ADMIN LOGIN PAGE ("/admin") — Glass Pink Theme
    ============================================================================ */
 function AdminLoginScreen({
   onAuthSuccess,
@@ -285,48 +285,48 @@ function AdminLoginScreen({
           />
         </div>
         <div className="mb-6 text-center">
-          <span className="inline-block rounded-full bg-[#e2f4fd] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#125fc4]">
+          <span className="inline-block rounded-full border border-white/80 bg-white/65 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#be185d] backdrop-blur-sm">
             Beads Organization System
           </span>
           <h1
             id="admin-login-heading"
-            className="mt-2.5 text-lg font-bold text-[#1d3b58]"
+            className="mt-2.5 text-lg font-bold text-[#4a1936]"
           >
             Admin & Staff Sign In
           </h1>
-          <p className="mt-1 text-xs text-[#5d809e]">
+          <p className="mt-1 text-xs text-[#9d5b7f]">
             Authorized studio account only. No public sign-up.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#284e70]">
+          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
             Admin Email
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="angel.lou.castro@minilikha.com"
-              className="h-12 rounded-xl border border-[#b9d9eb] bg-[#f4fbff] px-3.5 text-sm text-[#1d3b58] outline-none focus:border-[#1689f4] focus:ring-2 focus:ring-[#1689f4]/20"
+              className="h-12 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
               required
             />
           </label>
 
-          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#284e70]">
+          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
             Password
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="h-12 rounded-xl border border-[#b9d9eb] bg-[#f4fbff] px-3.5 text-sm text-[#1d3b58] outline-none focus:border-[#1689f4] focus:ring-2 focus:ring-[#1689f4]/20"
+              className="h-12 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
               required
             />
           </label>
 
           {error && (
             <p
-              className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600"
+              className="rounded-lg bg-rose-50/90 px-3 py-2 text-xs font-semibold text-rose-600"
               role="alert"
             >
               {error}
@@ -336,7 +336,7 @@ function AdminLoginScreen({
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 flex h-12 w-full items-center justify-center rounded-xl bg-[#1689f4] text-sm font-bold text-white shadow-lg shadow-[#1689f4]/25 transition hover:bg-[#125fc4] disabled:opacity-60"
+            className="primary-button mt-1 h-12 w-full text-sm disabled:opacity-60"
           >
             {loading ? "Signing in..." : "Sign in to Admin Portal"}
           </button>
@@ -349,13 +349,13 @@ function AdminLoginScreen({
               setEmail("angel.lou.castro@minilikha.com")
               setPassword("minilikha")
             }}
-            className="w-full rounded-lg border border-[#cfe6f3] bg-[#f4fbff] py-2 text-[11px] font-semibold text-[#125fc4] hover:bg-[#e2f4fd]"
+            className="w-full rounded-xl border border-white/80 bg-white/60 py-2 text-[11px] font-semibold text-[#be185d] backdrop-blur-sm transition hover:bg-white/85"
           >
             Fill Studio Admin Account
           </button>
         </div>
 
-        <p className="mt-5 text-center text-[11px] text-[#7898b2]">
+        <p className="mt-5 text-center text-[11px] text-[#9d5b7f]">
           Copyright © 2026 MiniLikha Studio Admin
         </p>
       </section>
@@ -406,7 +406,7 @@ function AdminRouteApp() {
   if (checkingSession) {
     return (
       <main className="admin-login-page">
-        <p className="text-sm font-semibold text-[#125fc4]">
+        <p className="text-sm font-semibold text-[#be185d]">
           Loading Admin Portal...
         </p>
       </main>
@@ -469,7 +469,7 @@ function CustomerRouteApp() {
   if (checkingSession) {
     return (
       <main className="login-page">
-        <p className="text-sm font-semibold text-[#152d5b]">
+        <p className="text-sm font-semibold text-[#be185d]">
           Loading MiniLikha Shop...
         </p>
       </main>

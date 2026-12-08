@@ -842,15 +842,15 @@ export function Storefront({
                 </div>
               )}
               {user && (
-                <div className="w-full rounded-xl border border-[#bed7ff] bg-[#f5f9ff] p-3 text-left text-xs text-[#152d5b]">
+                <div className="w-full rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3 text-left text-xs text-[#4a1936]">
                   <p className="font-bold">Saved Shipping Address</p>
-                  <p className="mt-1 text-[#456987]">
+                  <p className="mt-1 text-[#6b274e]">
                     {[user.street, user.barangay, user.city, user.province, user.postal_code]
                       .filter(Boolean)
                       .join(", ") || "No saved address yet"}
                   </p>
                   {user.id_number && (
-                    <p className="mt-1 text-[11px] text-[#3447d8]">
+                    <p className="mt-1 text-[11px] text-[#be185d]">
                       ID: {user.id_type} · {user.id_number}
                     </p>
                   )}
@@ -923,17 +923,17 @@ export function Storefront({
             onClick={() => setOrdersOpen(false)}
           />
           <section
-            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[86vh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#bed7ff] bg-white p-6 shadow-2xl"
+            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[86vh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/75 backdrop-blur-xl shadow-[0_10px_28px_rgba(219,39,119,0.08)] p-6 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="my-orders-title"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[#eaf3ff] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[#fde7f3] pb-4">
               <div>
                 <p className="eyebrow">Account Order History</p>
                 <h2
                   id="my-orders-title"
-                  className="text-2xl font-bold text-[#152d5b]"
+                  className="text-2xl font-bold text-[#4a1936]"
                 >
                   My Purchases
                 </h2>
@@ -956,8 +956,8 @@ export function Storefront({
                   onClick={() => setOrderTab(tab)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     orderTab === tab
-                      ? "bg-[#4d68ff] text-white"
-                      : "bg-[#f5f9ff] text-[#456987] hover:bg-[#eaf3ff]"
+                      ? "bg-[#ec4899] text-white"
+                      : "bg-[#fff5fa] text-[#6b274e] hover:bg-[#fde7f3]"
                   }`}
                 >
                   {tab}
@@ -967,11 +967,11 @@ export function Storefront({
 
             <div className="mt-5 space-y-4">
               {filteredOrders.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#bed7ff] bg-[#f5f9ff] p-8 text-center">
-                  <p className="font-semibold text-[#152d5b]">
+                <div className="rounded-xl border border-dashed border-[#f5bfd8] bg-[#fff5fa] p-8 text-center">
+                  <p className="font-semibold text-[#4a1936]">
                     No orders in this tab yet
                   </p>
-                  <p className="mt-1 text-sm text-[#5f789d]">
+                  <p className="mt-1 text-sm text-[#9d5b7f]">
                     Orders you place with Bank transfer, GCash, or COD will
                     appear here.
                   </p>
@@ -980,19 +980,19 @@ export function Storefront({
                 filteredOrders.map((order) => (
                   <article
                     key={order.id}
-                    className="rounded-xl border border-[#dbe8ff] bg-[#fcfdff] p-4"
+                    className="rounded-xl border border-[#fbd9ec] bg-[#fffafd] p-4"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eaf3ff] pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fde7f3] pb-3">
                       <div>
-                        <span className="text-sm font-bold text-[#152d5b]">
+                        <span className="text-sm font-bold text-[#4a1936]">
                           {order.order_number}
                         </span>
-                        <span className="ml-2 text-xs text-[#6f85a8]">
+                        <span className="ml-2 text-xs text-[#9d5b7f]">
                           {new Date(order.placed_at).toLocaleString()}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#eef4ff] px-2.5 py-1 text-[11px] font-semibold text-[#3447d8]">
+                        <span className="rounded-full bg-[#fdf0f7] px-2.5 py-1 text-[11px] font-semibold text-[#be185d]">
                           {order.payment_method}
                           {order.bank_name ? ` · ${order.bank_name}` : ""} (
                           {order.payment_status})
@@ -1016,15 +1016,15 @@ export function Storefront({
                               className="h-11 w-11 rounded-lg object-cover"
                             />
                             <div>
-                              <p className="font-semibold text-[#152d5b]">
+                              <p className="font-semibold text-[#4a1936]">
                                 {item.product_name}
                               </p>
-                              <p className="text-xs text-[#6f85a8]">
+                              <p className="text-xs text-[#9d5b7f]">
                                 ₱{item.unit_price.toFixed(2)} × {item.quantity}
                               </p>
                             </div>
                           </div>
-                          <strong className="text-[#152d5b]">
+                          <strong className="text-[#4a1936]">
                             ₱{item.line_total.toFixed(2)}
                           </strong>
                         </div>
@@ -1032,16 +1032,16 @@ export function Storefront({
                     </div>
 
                     {order.tracking_number && (
-                      <p className="mt-3 rounded-lg bg-[#f5f9ff] px-3 py-2 text-xs text-[#3447d8]">
+                      <p className="mt-3 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs text-[#be185d]">
                         <strong>Tracking ({order.shipping_method}):</strong>{" "}
                         {order.tracking_number}
                       </p>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eaf3ff] pt-3">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
                       <div className="text-sm">
-                        <span className="text-[#6f85a8]">Order Total: </span>
-                        <strong className="text-base text-[#152d5b]">
+                        <span className="text-[#9d5b7f]">Order Total: </span>
+                        <strong className="text-base text-[#4a1936]">
                           ₱{order.total.toFixed(2)}
                         </strong>
                       </div>
@@ -1051,7 +1051,7 @@ export function Storefront({
                           setReceipt(order)
                           setReceiptOpen(true)
                         }}
-                        className="rounded-lg border border-[#4d68ff] px-3.5 py-1.5 text-xs font-bold text-[#4d68ff] hover:bg-[#eaf3ff]"
+                        className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
                       >
                         View Official Receipt
                       </button>
@@ -1293,8 +1293,8 @@ export function Storefront({
                 </fieldset>
 
                 {checkoutDetails.payment === "Bank transfer" && (
-                  <div className="space-y-3 rounded-xl border border-[#bed7ff] bg-[#f5f9ff] p-3.5">
-                    <p className="text-xs font-semibold text-[#152d5b]">
+                  <div className="space-y-3 rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3.5">
+                    <p className="text-xs font-semibold text-[#4a1936]">
                       Send payment to MiniLikha Studio ({checkoutDetails.bank}:
                       0042-8190-2219) and enter your reference below so Admin can
                       verify your receipt.
@@ -1342,8 +1342,8 @@ export function Storefront({
                 )}
 
                 {checkoutDetails.payment === "GCash" && (
-                  <div className="space-y-3 rounded-xl border border-[#bed7ff] bg-[#f5f9ff] p-3.5">
-                    <p className="text-xs font-semibold text-[#152d5b]">
+                  <div className="space-y-3 rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3.5">
+                    <p className="text-xs font-semibold text-[#4a1936]">
                       Send GCash payment to 0917-123-4567 (Angel Lou C.) and
                       enter your reference number for Admin verification.
                     </p>
@@ -1375,7 +1375,7 @@ export function Storefront({
                 )}
 
                 {checkoutDetails.payment === "Cash on delivery" && (
-                  <p className="rounded-xl border border-[#bed7ff] bg-[#f5f9ff] p-3 text-xs font-medium text-[#152d5b]">
+                  <p className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3 text-xs font-medium text-[#4a1936]">
                     Cash on Delivery selected. Your order receipt will be sent
                     to MiniLikha Admin to pack and ship.
                   </p>
@@ -1535,7 +1535,7 @@ export function Storefront({
                 <span>Order {receipt.order_number}</span>
                 <span>{new Date(receipt.placed_at).toLocaleString()}</span>
               </div>
-              <div className="mt-2 flex flex-wrap justify-between gap-2 rounded-lg bg-[#f5f9ff] px-3 py-2 text-xs">
+              <div className="mt-2 flex flex-wrap justify-between gap-2 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs">
                 <span>
                   Order Status: <strong>{receipt.order_status}</strong>
                 </span>
@@ -1578,7 +1578,7 @@ export function Storefront({
                   <p>{receipt.customer_phone}</p>
                   <p>{receipt.shipping_address}</p>
                   {receipt.tracking_number && (
-                    <p className="mt-1 font-semibold text-[#3447d8]">
+                    <p className="mt-1 font-semibold text-[#be185d]">
                       Tracking: {receipt.tracking_number}
                     </p>
                   )}
