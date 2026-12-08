@@ -38,7 +38,10 @@ export async function ensureProductBucket() {
             fileSizeLimit: 8 * 1024 * 1024,
           },
         )
-        if (createErr && !String(createErr.message).toLowerCase().includes("already exists")) {
+        if (
+          createErr &&
+          !String(createErr.message).toLowerCase().includes("already exists")
+        ) {
           bucketReadyPromise = null
           throw createErr
         }
@@ -54,8 +57,69 @@ export async function ensureProductBucket() {
 }
 
 export function getProductBucketPublicUrl(objectPath) {
-  const { data } = supabase.storage.from(PRODUCT_BUCKET).getPublicUrl(objectPath)
+  const clean = String(objectPath || "bead-mix.jpg").replace(/^\/+/, "")
+  const { data } = supabase.storage.from(PRODUCT_BUCKET).getPublicUrl(clean)
   return data.publicUrl
+}
+
+export function resolveBucketImageUrl(rawImage) {
+  const val = String(rawImage || "").trim()
+  if (!val) {
+    return getProductBucketPublicUrl("bead-mix.jpg")
+  }
+  if (val.startsWith("data:image/")) {
+    return val
+  }
+  if (/^https?:\/\//i.test(val)) {
+    return val
+  }
+  if (val.startsWith("/assets/products/")) {
+    return getProductBucketPublicUrl(path.posix.basename(val))
+  }
+  if (!val.startsWith("/assets/")) {
+    const clean = val.replace(/^\/+/, "").replace(/^product-images\//, "")
+    return getProductBucketPublicUrl(clean)
+  }
+  return val
+}
+
+export async function listProductBucketImages() {
+  await ensureProductBucket()
+  const results = []
+
+  const [{ data: rootFiles }, { data: catalogFiles }] = await Promise.all([
+    supabase.storage.from(PRODUCT_BUCKET).list("", {
+      limit: 100,
+      sortBy: { column: "name", order: "asc" },
+    }),
+    supabase.storage.from(PRODUCT_BUCKET).list("catalog", {
+      limit: 100,
+      sortBy: { column: "created_at", order: "desc" },
+    }),
+  ])
+
+  for (const item of catalogFiles || []) {
+    if (item.id && /\.(jpe?g|png|webp|gif|svg)$/i.test(item.name)) {
+      const objectPath = `catalog/${item.name}`
+      results.push({
+        name: item.name,
+        path: objectPath,
+        url: getProductBucketPublicUrl(objectPath),
+      })
+    }
+  }
+
+  for (const item of rootFiles || []) {
+    if (item.id && /\.(jpe?g|png|webp|gif|svg)$/i.test(item.name)) {
+      results.push({
+        name: item.name,
+        path: item.name,
+        url: getProductBucketPublicUrl(item.name),
+      })
+    }
+  }
+
+  return results
 }
 
 export function getContentTypeFromFilename(filename) {

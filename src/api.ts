@@ -14,6 +14,32 @@ const CUSTOMER_TOKEN_KEY = "minilikha_customer_token"
 const ADMIN_TOKEN_KEY = "minilikha_admin_token"
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "")
 
+export const SUPABASE_BUCKET_BASE =
+  "https://crjvqnoqnukmmvsjftdv.supabase.co/storage/v1/object/public/product-images"
+export const DEFAULT_PRODUCT_IMAGE = `${SUPABASE_BUCKET_BASE}/bead-mix.jpg`
+export const HERO_BUCKET_IMAGE = `${SUPABASE_BUCKET_BASE}/bead-drawer.jpg`
+
+export function resolveProductImage(raw?: string | null): string {
+  const val = String(raw || "").trim()
+  if (!val) return DEFAULT_PRODUCT_IMAGE
+  if (val.startsWith("data:image/") || /^https?:\/\//i.test(val)) return val
+  if (val.startsWith("/assets/products/")) {
+    const fileName = val.split("/").pop() || "bead-mix.jpg"
+    return `${SUPABASE_BUCKET_BASE}/${fileName}`
+  }
+  if (!val.startsWith("/assets/")) {
+    const clean = val.replace(/^\/+/, "").replace(/^product-images\//, "")
+    return `${SUPABASE_BUCKET_BASE}/${clean}`
+  }
+  return val
+}
+
+export type BucketImage = {
+  name: string
+  path: string
+  url: string
+}
+
 export function isAdminRoute(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -103,6 +129,9 @@ export const api = {
     }),
 
   getProducts: () => request<{ products: Product[] }>("/api/products"),
+
+  getBucketImages: () =>
+    request<{ images: BucketImage[] }>("/api/products/bucket-images"),
 
   createProduct: (
     payload: Partial<Product> & {

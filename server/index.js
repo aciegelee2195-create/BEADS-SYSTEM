@@ -6,6 +6,8 @@ import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
+  listProductBucketImages,
+  resolveBucketImageUrl,
   uploadDataUrlToProductBucket,
 } from "./storage.js"
 
@@ -42,6 +44,7 @@ function sanitizeUser(row) {
 function normalizeProduct(p) {
   return {
     ...p,
+    image: resolveBucketImageUrl(p.image),
     price: Number(p.price),
     stock: Number(p.stock),
     reorder_level: Number(p.reorder_level),
@@ -56,6 +59,7 @@ function normalizeOrder(o, items = []) {
     total: Number(o.total),
     items: items.map((i) => ({
       ...i,
+      product_image: resolveBucketImageUrl(i.product_image),
       unit_price: Number(i.unit_price),
       quantity: Number(i.quantity),
       line_total: Number(i.line_total),
@@ -262,6 +266,18 @@ app.get("/api/products", async (_req, res) => {
   }
 })
 
+// Products: Retrieve all stored product images directly from Supabase Storage bucket
+app.get("/api/products/bucket-images", async (_req, res) => {
+  try {
+    const images = await listProductBucketImages()
+    res.json({ images })
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: err.message || "Failed to retrieve bucket images." })
+  }
+})
+
 // Products: Upload image directly to Supabase Storage bucket
 app.post(
   "/api/products/upload-image",
@@ -321,6 +337,8 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       )
     } else if (!finalImageUrl) {
       finalImageUrl = getProductBucketPublicUrl("bead-mix.jpg")
+    } else {
+      finalImageUrl = resolveBucketImageUrl(finalImageUrl)
     }
 
     const { data: product, error } = await supabase
@@ -387,6 +405,8 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
         nextImage,
         imageFileName || name || existing.name,
       )
+    } else {
+      nextImage = resolveBucketImageUrl(nextImage)
     }
 
     const { data: product, error } = await supabase

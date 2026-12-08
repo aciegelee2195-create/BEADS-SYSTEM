@@ -1,5 +1,10 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react"
-import { api } from "../api"
+import {
+  type BucketImage,
+  DEFAULT_PRODUCT_IMAGE,
+  api,
+  resolveProductImage,
+} from "../api"
 import type {
   CustomerSummary,
   DashboardData,
@@ -102,18 +107,28 @@ export function AdminPortal({
   const [productModalOpen, setProductModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [productImagePreview, setProductImagePreview] = useState("")
+  const [productImageUrl, setProductImageUrl] = useState("")
   const [productImageDataUrl, setProductImageDataUrl] = useState("")
   const [productImageFileName, setProductImageFileName] = useState("")
+  const [bucketImages, setBucketImages] = useState<BucketImage[]>([])
   const [savingProduct, setSavingProduct] = useState(false)
   const [productQuery, setProductQuery] = useState("")
   const [productCategory, setProductCategory] = useState("All")
 
   useEffect(() => {
     if (productModalOpen) {
-      setProductImagePreview(editingProduct?.image || "")
+      const initialImg = editingProduct?.image
+        ? resolveProductImage(editingProduct.image)
+        : ""
+      setProductImagePreview(initialImg)
+      setProductImageUrl(initialImg)
       setProductImageDataUrl("")
       setProductImageFileName("")
       setSavingProduct(false)
+      api
+        .getBucketImages()
+        .then((res) => setBucketImages(res.images))
+        .catch(() => {})
     }
   }, [productModalOpen, editingProduct])
 
@@ -215,8 +230,9 @@ export function AdminPortal({
   const handleSaveProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    if (!editingProduct && !productImageDataUrl && !String(form.get("image") || "").trim()) {
-      flash("Please upload a product picture first.")
+    const chosenUrl = productImageUrl.trim()
+    if (!editingProduct && !productImageDataUrl && !chosenUrl) {
+      flash("Please upload or choose a product picture first.")
       return
     }
 
@@ -227,7 +243,7 @@ export function AdminPortal({
       price: Number(form.get("price") || 0),
       stock: Number(form.get("stock") || 0),
       reorder_level: Number(form.get("reorder_level") || 10),
-      image: String(form.get("image") || editingProduct?.image || "").trim(),
+      image: chosenUrl || editingProduct?.image || "",
       imageDataUrl: productImageDataUrl || undefined,
       imageFileName: productImageFileName || undefined,
       badge: String(form.get("badge") || "").trim(),
@@ -846,9 +862,14 @@ export function AdminPortal({
                           <td className="product-cell">
                             <div className="flex items-center gap-3">
                               <img
-                                src={p.image}
+                                src={resolveProductImage(p.image)}
                                 alt=""
                                 className="size-10 rounded-lg object-cover"
+                                onError={(e) => {
+                                  if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                                    e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                  }
+                                }}
                               />
                               <span className="font-bold text-[#4a1936]">
                                 {p.name}
@@ -1421,6 +1442,11 @@ export function AdminPortal({
                         src={productImagePreview}
                         alt="Product preview"
                         className="h-full w-full object-cover"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                          }
+                        }}
                       />
                     ) : (
                       <span className="px-2 text-center text-[10px] font-bold text-[#9d5b7f]">
@@ -1448,6 +1474,43 @@ export function AdminPortal({
                     </label>
                   </div>
                 </div>
+                {bucketImages.length > 0 && (
+                  <div className="mt-3 border-t border-[#f8cce0] pt-2.5">
+                    <span className="mb-1.5 block text-[11px] font-bold text-[#6b274e]">
+                      Or Retrieve Picture from Supabase Bucket ({bucketImages.length} stored):
+                    </span>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {bucketImages.map((img) => {
+                        const selected =
+                          !productImageDataUrl && productImageUrl === img.url
+                        return (
+                          <button
+                            key={img.path}
+                            type="button"
+                            title={img.name}
+                            onClick={() => {
+                              setProductImageDataUrl("")
+                              setProductImageFileName(img.name)
+                              setProductImageUrl(img.url)
+                              setProductImagePreview(img.url)
+                            }}
+                            className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                              selected
+                                ? "border-[#ec4899] ring-2 ring-[#ec4899]/30"
+                                : "border-white/80 opacity-85 hover:opacity-100"
+                            }`}
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1544,12 +1607,18 @@ export function AdminPortal({
                 />
               </label>
               <label className="form-label">
-                Or Direct Image URL (optional if uploading a file)
+                Supabase Bucket Image URL
                 <input
                   name="image"
                   className="form-input"
-                  defaultValue={editingProduct?.image || ""}
-                  placeholder="https://... (auto-filled when uploading a picture)"
+                  value={productImageUrl}
+                  onChange={(e) => {
+                    setProductImageUrl(e.target.value)
+                    if (!productImageDataUrl) {
+                      setProductImagePreview(e.target.value)
+                    }
+                  }}
+                  placeholder="https://crjvqnoqnukmmvsjftdv.supabase.co/storage/v1/object/public/product-images/..."
                 />
               </label>
               <div className="flex justify-end gap-2 pt-2">

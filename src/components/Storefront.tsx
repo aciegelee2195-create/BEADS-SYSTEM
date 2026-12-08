@@ -1,5 +1,10 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react"
-import { api } from "../api"
+import {
+  DEFAULT_PRODUCT_IMAGE,
+  HERO_BUCKET_IMAGE,
+  api,
+  resolveProductImage,
+} from "../api"
 import type {
   Order,
   OrderStatus,
@@ -206,7 +211,25 @@ export function Storefront({
 
   useEffect(() => {
     refreshProducts()
+    const onFocus = () => refreshProducts()
+    window.addEventListener("focus", onFocus)
+    const timer = window.setInterval(refreshProducts, 15000)
+    return () => {
+      window.removeEventListener("focus", onFocus)
+      window.clearInterval(timer)
+    }
   }, [])
+
+  const categoryList = useMemo(() => {
+    const extra = Array.from(
+      new Set(
+        products
+          .map((p) => p.category)
+          .filter((c) => c && !categories.includes(c)),
+      ),
+    )
+    return [...categories, ...extra]
+  }, [products])
 
   useEffect(() => {
     refreshMyOrders()
@@ -528,8 +551,11 @@ export function Storefront({
           </div>
           <div className="hero-image">
             <img
-              src="/assets/products/bead-drawer.jpg"
+              src={HERO_BUCKET_IMAGE}
               alt="A colorful collection of beads"
+              onError={(e) => {
+                e.currentTarget.src = "/assets/products/bead-drawer.jpg"
+              }}
             />
             <div className="hero-sticker">
               <span>made</span>
@@ -558,7 +584,7 @@ export function Storefront({
             role="list"
             aria-label="Product categories"
           >
-            {categories.map((category) => (
+            {categoryList.map((category) => (
               <button
                 className={activeCategory === category ? "active" : ""}
                 type="button"
@@ -578,7 +604,15 @@ export function Storefront({
               {visibleProducts.map((product) => (
                 <article className="product-card" key={product.id}>
                   <div className="product-image">
-                    <img src={product.image} alt={product.name} />
+                    <img
+                      src={resolveProductImage(product.image)}
+                      alt={product.name}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                          e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                        }
+                      }}
+                    />
                     {product.stock <= 0 ? (
                       <span className="product-badge bg-rose-600 text-white">
                         Sold out
@@ -724,7 +758,15 @@ export function Storefront({
                 <div className="cart-items">
                   {cartItems.map((product) => (
                     <div className="cart-item" key={product.id}>
-                      <img src={product.image} alt="" />
+                      <img
+                        src={resolveProductImage(product.image)}
+                        alt=""
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                          }
+                        }}
+                      />
                       <div>
                         <h3>{product.name}</h3>
                         <p>₱{product.price.toFixed(2)}</p>
@@ -1011,9 +1053,14 @@ export function Storefront({
                         >
                           <div className="flex items-center gap-3">
                             <img
-                              src={item.product_image}
+                              src={resolveProductImage(item.product_image)}
                               alt=""
                               className="h-11 w-11 rounded-lg object-cover"
+                              onError={(e) => {
+                                if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                                  e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                }
+                              }}
                             />
                             <div>
                               <p className="font-semibold text-[#4a1936]">

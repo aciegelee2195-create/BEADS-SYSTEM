@@ -6,6 +6,7 @@ import {
   PRODUCT_BUCKET,
   ensureProductBucket,
   getContentTypeFromFilename,
+  resolveBucketImageUrl,
   uploadBufferToProductBucket,
 } from "../server/storage.js"
 
@@ -17,6 +18,15 @@ if (!isSupabaseConfigured || !supabase) {
 async function run() {
   await ensureProductBucket()
   console.log(`Bucket '${PRODUCT_BUCKET}' is ready and public.`)
+
+  // Clean up any 1x1 E2E test file in catalog/
+  await supabase.storage
+    .from(PRODUCT_BUCKET)
+    .remove(["catalog/1796742429076-test-pearl-ring.png"])
+    .catch(() => {})
+
+  // Also check if 'minilikha-media' bucket exists so we keep both buckets populated
+  const { data: mediaBucket } = await supabase.storage.getBucket("minilikha-media")
 
   const productsDir = path.resolve("public/assets/products")
   const entries = await fs.readdir(productsDir, { withFileTypes: true })
@@ -36,10 +46,19 @@ async function run() {
       contentType,
     )
     urlByFilename.set(fileName, publicUrl)
-    console.log(`Uploaded ${fileName} -> ${publicUrl}`)
+
+    if (mediaBucket) {
+      await supabase.storage
+        .from("minilikha-media")
+        .upload(fileName, buffer, { contentType, upsert: true })
+      await supabase.storage
+        .from("minilikha-media")
+        .upload(`products/${fileName}`, buffer, { contentType, upsert: true })
+    }
+    console.log(`Synced ${fileName} -> ${publicUrl}`)
   }
 
-  // Update existing products in Supabase database to point to the bucket URLs
+  // Heal any product row with empty, relative, or non-bucket image URL
   const { data: products, error: fetchErr } = await supabase
     .from("products")
     .select("id, name, image")
@@ -47,47 +66,38 @@ async function run() {
 
   let updatedProducts = 0
   for (const prod of products || []) {
-    const img = String(prod.image || "")
-    if (img.startsWith("/assets/products/")) {
-      const fileName = path.basename(img)
-      const bucketUrl = urlByFilename.get(fileName)
-      if (bucketUrl) {
-        const { error: upErr } = await supabase
-          .from("products")
-          .update({ image: bucketUrl })
-          .eq("id", prod.id)
-        if (upErr) throw upErr
-        updatedProducts++
-      }
+    const resolved = resolveBucketImageUrl(prod.image)
+    if (resolved !== prod.image) {
+      const { error: upErr } = await supabase
+        .from("products")
+        .update({ image: resolved })
+        .eq("id", prod.id)
+      if (upErr) throw upErr
+      updatedProducts++
     }
   }
 
-  // Also update existing order_items snapshots that referenced /assets/products/...
   const { data: orderItems } = await supabase
     .from("order_items")
     .select("id, product_image")
   let updatedOrderItems = 0
   for (const item of orderItems || []) {
-    const img = String(item.product_image || "")
-    if (img.startsWith("/assets/products/")) {
-      const fileName = path.basename(img)
-      const bucketUrl = urlByFilename.get(fileName)
-      if (bucketUrl) {
-        await supabase
-          .from("order_items")
-          .update({ product_image: bucketUrl })
-          .eq("id", item.id)
-        updatedOrderItems++
-      }
+    const resolved = resolveBucketImageUrl(item.product_image)
+    if (resolved !== item.product_image) {
+      await supabase
+        .from("order_items")
+        .update({ product_image: resolved })
+        .eq("id", item.id)
+      updatedOrderItems++
     }
   }
 
   console.log(
-    `Done! Uploaded ${urlByFilename.size} files to '${PRODUCT_BUCKET}', updated ${updatedProducts} product rows and ${updatedOrderItems} order item snapshots.`,
+    `Done! Synced ${urlByFilename.size} files to Supabase Storage, healed ${updatedProducts} product rows and ${updatedOrderItems} order items.`,
   )
 }
 
 run().catch((err) => {
-  console.error("Failed to upload product images to Supabase bucket:", err)
+  console.error("Failed to sync product images to Supabase bucket:", err)
   process.exit(1)
 })
