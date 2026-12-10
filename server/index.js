@@ -246,10 +246,10 @@ app.get("/api/stream", (req, res) => {
   })
 })
 
-// Live Stock: Recent stock activity events
+// Live Stock: Recent transaction events only (exclude any cart/buying events)
 app.get("/api/stock/events", (_req, res) => {
   pruneStaleCarts()
-  res.json({ events: stockEvents })
+  res.json({ events: stockEvents.filter((e) => e.type !== "buying") })
 })
 
 // Live Stock: Customer active shopping bag / checkout sync
@@ -297,24 +297,8 @@ app.post("/api/stock/cart-sync", async (req, res) => {
     })
 
     if (prevJson !== nextJson || prevStage !== stage) {
-      const { data: prods } = await supabase
-        .from("products")
-        .select("id, name, stock")
-        .in("id", productIds)
-      const summaryParts = (prods || []).map((p) => {
-        const q = cleanItems[p.id] || 0
-        const net = Math.max(0, Number(p.stock) - q)
-        return `${q}× ${p.name} (${net} left after bag)`
-      })
-      const actionLabel =
-        stage === "checkout" ? "is checking out" : "added to bag"
-      broadcastLiveStock({
-        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: "buying",
-        message: `${buyerName} ${actionLabel}: ${summaryParts.join(", ")}`,
-        productIds,
-        timestamp: new Date().toISOString(),
-      })
+      // Broadcast silent stock sync only — do NOT log add-to-cart in transaction history
+      broadcastLiveStock(null)
     }
 
     res.json({ ok: true })
@@ -1155,7 +1139,13 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .single()
 
     if (error) throw error
-    broadcastLiveStock(null)
+    broadcastLiveStock({
+      id: `evt-${Date.now()}-status`,
+      type: nextOrderStatus === "Cancelled" ? "cancelled" : "purchased",
+      message: `Order ${updated.order_number} (${updated.customer_name}) updated to ${nextOrderStatus} · Payment: ${nextPaymentStatus}`,
+      productIds: [],
+      timestamp: new Date().toISOString(),
+    })
     const [orderWithItems] = await attachOrderItems([updated])
     res.json({ order: orderWithItems })
   } catch (err) {

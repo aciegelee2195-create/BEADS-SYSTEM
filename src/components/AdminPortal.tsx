@@ -23,6 +23,7 @@ const navItems = [
   { name: "Products", icon: "3e72a.svg" },
   { name: "Customers", icon: "5b1d6.svg" },
   { name: "Sales Management", icon: "43093.svg" },
+  { name: "Transaction History", icon: "716d5.svg" },
   { name: "Inventory", icon: "06c17.svg" },
   { name: "Reports", icon: "b5d1e.svg" },
   { name: "Users", icon: "80030.svg" },
@@ -157,6 +158,11 @@ export function AdminPortal({
   const [inventoryPage, setInventoryPage] = useState(1)
   const [reportLedgerPage, setReportLedgerPage] = useState(1)
   const [usersPage, setUsersPage] = useState(1)
+  const [txHistoryPage, setTxHistoryPage] = useState(1)
+  const [txFilter, setTxFilter] = useState<
+    "all" | "sold" | "completed" | "cancelled"
+  >("all")
+  const [txQuery, setTxQuery] = useState("")
   const ADMIN_PAGE_SIZE = 6
 
   // User invite modal
@@ -281,9 +287,11 @@ export function AdminPortal({
       try {
         const parsed = JSON.parse(msg.data)
         if (parsed.type === "connected" && Array.isArray(parsed.events)) {
-          setLiveStockEvents(parsed.events)
+          setLiveStockEvents(
+            parsed.events.filter((e: LiveStockEvent) => e.type !== "buying"),
+          )
         } else if (parsed.type === "stock_update") {
-          if (parsed.event) {
+          if (parsed.event && parsed.event.type !== "buying") {
             const evt = parsed.event as LiveStockEvent
             setLiveStockEvents((prev) => [evt, ...prev].slice(0, 12))
             if (Array.isArray(evt.productIds) && evt.productIds.length > 0) {
@@ -577,6 +585,97 @@ export function AdminPortal({
   useEffect(() => {
     setReportLedgerPage(1)
   }, [reportRange])
+
+  useEffect(() => {
+    setTxHistoryPage(1)
+  }, [txFilter, txQuery])
+
+  // Build Transaction History strictly from real transactions (never add-to-cart)
+  const transactionHistory = useMemo(() => {
+    type TxEntry = {
+      id: string
+      badge: "SOLD" | "VERIFIED / PAID" | "COMPLETED" | "RESTORED"
+      filterGroup: "sold" | "completed" | "cancelled"
+      title: string
+      detail: string
+      amount: number
+      timestamp: string
+      order: Order
+    }
+
+    const entries: TxEntry[] = []
+    for (const o of orders) {
+      const itemsText = o.items
+        .map((i) => `${i.quantity}× ${i.product_name}`)
+        .join(", ")
+
+      // Original purchase transaction
+      entries.push({
+        id: `tx-placed-${o.id}`,
+        badge: "SOLD",
+        filterGroup: "sold",
+        title: `Order ${o.order_number} by ${o.customer_name}: ${itemsText}`,
+        detail: `${o.payment_method}${o.bank_name ? ` (${o.bank_name})` : ""} · ${o.shipping_method}${o.tracking_number ? ` · Trk ${o.tracking_number}` : ""}`,
+        amount: o.total,
+        timestamp: o.placed_at,
+        order: o,
+      })
+
+      // Subsequent cancellation / completion / payment verification transaction
+      if (o.order_status === "Cancelled") {
+        entries.push({
+          id: `tx-cancel-${o.id}`,
+          badge: "RESTORED",
+          filterGroup: "cancelled",
+          title: `Order ${o.order_number} cancelled by ${o.customer_name} — stock restored${o.cancel_reason ? ` (${o.cancel_reason})` : ""}`,
+          detail: `${itemsText} returned to active inventory`,
+          amount: o.total,
+          timestamp: o.updated_at || o.placed_at,
+          order: o,
+        })
+      } else if (
+        o.order_status === "Completed" ||
+        o.order_status === "Shipped"
+      ) {
+        entries.push({
+          id: `tx-done-${o.id}`,
+          badge: "COMPLETED",
+          filterGroup: "completed",
+          title: `Order ${o.order_number} (${o.customer_name}) marked ${o.order_status}`,
+          detail: `Payment: ${o.payment_status}${o.tracking_number ? ` · Tracking ${o.tracking_number}` : ""}`,
+          amount: o.total,
+          timestamp: o.updated_at || o.placed_at,
+          order: o,
+        })
+      } else if (o.payment_status === "Paid") {
+        entries.push({
+          id: `tx-paid-${o.id}`,
+          badge: "VERIFIED / PAID",
+          filterGroup: "completed",
+          title: `Payment verified for Order ${o.order_number} (${o.customer_name})`,
+          detail: `${o.payment_method}${o.payment_reference ? ` · Ref ${o.payment_reference}` : ""} · Status: ${o.order_status}`,
+          amount: o.total,
+          timestamp: o.updated_at || o.placed_at,
+          order: o,
+        })
+      }
+    }
+
+    entries.sort(
+      (a, b) =>
+        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+    )
+
+    const q = txQuery.trim().toLowerCase()
+    return entries.filter((tx) => {
+      const matchesGroup = txFilter === "all" || tx.filterGroup === txFilter
+      const matchesQuery =
+        !q ||
+        tx.title.toLowerCase().includes(q) ||
+        tx.detail.toLowerCase().includes(q)
+      return matchesGroup && matchesQuery
+    })
+  }, [orders, txFilter, txQuery])
 
   const slicePage = <T,>(items: T[], page: number) => {
     const totalPages = Math.max(1, Math.ceil(items.length / ADMIN_PAGE_SIZE))
@@ -950,18 +1049,8 @@ export function AdminPortal({
                     : "bg-amber-400"
                 }`}
               />
-              Live Stock Monitor
+              Live Sync
             </span>
-            {totalUnitsBeingBought > 0 && (
-              <button
-                type="button"
-                onClick={() => setActive("Inventory")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#f5bfd8] bg-[#fde7f3] px-3 py-1 text-[11px] font-bold text-[#be185d] shadow-sm transition hover:bg-[#fbcfe8]"
-              >
-                <span className="size-2 animate-ping rounded-full bg-[#ec4899]" />
-                {totalUnitsBeingBought} in customer bag(s) now
-              </button>
-            )}
             {notice && (
               <span className="rounded-full bg-[#e5f5ee] px-3 py-1 text-xs font-bold text-[#2f7a5d]">
                 {notice}
@@ -969,13 +1058,6 @@ export function AdminPortal({
             )}
           </div>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => loadAll(false)}
-              className="rounded-xl border border-[#f5bfd8] bg-white px-3 py-1.5 text-xs font-bold text-[#be185d] hover:bg-[#fff5fa]"
-            >
-              Refresh
-            </button>
             <button
               aria-label="Open logout confirmation"
               className="flex items-center gap-3 rounded-xl p-1.5 pr-3 text-left transition-colors hover:bg-white"
@@ -1333,6 +1415,129 @@ export function AdminPortal({
             </div>
           )}
 
+          {active === "Transaction History" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#ec4899]">
+                    <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                    Verified Order & Stock Transactions Only
+                  </p>
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
+                    Transaction History
+                  </h1>
+                </div>
+                <input
+                  value={txQuery}
+                  onChange={(e) => setTxQuery(e.target.value)}
+                  placeholder="Search order #, customer, item..."
+                  className="form-input max-w-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["all", "All Transactions"],
+                    ["sold", "Sold / Ordered"],
+                    ["completed", "Paid & Completed"],
+                    ["cancelled", "Cancelled / Stock Restored"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTxFilter(key)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      txFilter === key
+                        ? "bg-[#ec4899] text-white shadow-sm"
+                        : "bg-white/80 text-[#6b274e] hover:bg-[#fde7f3]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="panel overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fce4f1] px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 animate-pulse rounded-full bg-emerald-500" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#4a1936]">
+                      Transaction Activity Log
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#9d5b7f]">
+                    Updates automatically when orders are placed, verified, completed, or cancelled
+                  </span>
+                </div>
+
+                {transactionHistory.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-xs text-[#9d5b7f]">
+                    No transactions match this filter yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 p-4 sm:p-5">
+                    {slicePage(transactionHistory, txHistoryPage).map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fce4f1] bg-white/80 px-4 py-3 text-xs shadow-sm transition hover:bg-[#fff8fc]"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                tx.badge === "SOLD"
+                                  ? "bg-[#fde7f3] text-[#be185d]"
+                                  : tx.badge === "RESTORED"
+                                    ? "bg-rose-100 text-rose-700"
+                                    : "bg-emerald-100 text-emerald-700"
+                              }`}
+                            >
+                              {tx.badge}
+                            </span>
+                            <span className="font-bold text-[#4a1936]">
+                              {tx.title}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#9d5b7f]">
+                            {tx.detail}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <p className="font-bold text-[#be185d]">
+                              ₱{tx.amount.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                            </p>
+                            <p className="text-[11px] text-[#9d5b7f]">
+                              {new Date(tx.timestamp).toLocaleString()}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openOrderReceipt(tx.order)}
+                            className="rounded-lg bg-[#fde7f3] px-3 py-1.5 text-[11px] font-bold text-[#be185d] hover:bg-[#fbcfe8]"
+                          >
+                            View Receipt
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <GlassPagination
+                  currentPage={txHistoryPage}
+                  totalItems={transactionHistory.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="transactions"
+                  onPageChange={setTxHistoryPage}
+                />
+              </div>
+            </div>
+          )}
+
           {active === "Products" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1421,20 +1626,7 @@ export function AdminPortal({
                           <td className="product-cell font-bold">
                             ₱{p.price.toFixed(2)}
                           </td>
-                          <td className="product-cell font-bold">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span>{p.stock}</span>
-                              {(p.in_carts || 0) > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
-                                  title={(p.active_buyers || []).join(", ")}
-                                >
-                                  <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
-                                  {p.in_carts} buying
-                                </span>
-                              )}
-                            </div>
-                          </td>
+                          <td className="product-cell font-bold">{p.stock}</td>
                           <td className="product-cell">
                             <span className={stockBadge(p).cls}>
                               {stockBadge(p).label}
@@ -1561,7 +1753,7 @@ export function AdminPortal({
                     Real-Time Live Stock Control
                   </p>
                   <h1 className="text-2xl font-bold text-[#4a1936]">
-                    Inventory & Active Customer Bags
+                    Inventory
                   </h1>
                 </div>
                 <input
@@ -1572,65 +1764,6 @@ export function AdminPortal({
                 />
               </div>
 
-              {/* Live Stock & Customer Buying Monitor Feed */}
-              <div className="panel p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="size-2.5 animate-pulse rounded-full bg-emerald-500" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#4a1936]">
-                      Live Stock & Customer Buying Activity
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[#9d5b7f]">
-                    {totalUnitsBeingBought > 0
-                      ? `${totalUnitsBeingBought} unit(s) currently in customer bags/checkouts`
-                      : "Updates automatically as customers shop or order"}
-                  </span>
-                </div>
-                {liveStockEvents.length === 0 ? (
-                  <p className="rounded-xl bg-[#fff5fa]/80 px-3.5 py-2.5 text-xs text-[#9d5b7f]">
-                    Listening for live stock updates — add items to a customer bag or place an order on the Storefront to watch stocks update live here.
-                  </p>
-                ) : (
-                  <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
-                    {liveStockEvents.slice(0, 6).map((evt) => (
-                      <div
-                        key={evt.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fce4f1] bg-white/75 px-3.5 py-2 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                              evt.type === "buying"
-                                ? "bg-amber-100 text-amber-800"
-                                : evt.type === "purchased"
-                                  ? "bg-[#fde7f3] text-[#be185d]"
-                                  : evt.type === "cancelled"
-                                    ? "bg-rose-100 text-rose-700"
-                                    : "bg-emerald-100 text-emerald-700"
-                            }`}
-                          >
-                            {evt.type === "buying"
-                              ? "In Bag / Buying"
-                              : evt.type === "purchased"
-                                ? "Sold"
-                                : evt.type === "cancelled"
-                                  ? "Restored"
-                                  : "Updated"}
-                          </span>
-                          <span className="font-semibold text-[#4a1936]">
-                            {evt.message}
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-[#9d5b7f]">
-                          {new Date(evt.timestamp).toLocaleTimeString()}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
               <div className="panel overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -1638,16 +1771,13 @@ export function AdminPortal({
                       <tr>
                         <th className="table-cell">Item</th>
                         <th className="table-cell">SKU</th>
-                        <th className="table-cell">Being Bought Now</th>
-                        <th className="table-cell">Net Available</th>
+                        <th className="table-cell">Reorder Level</th>
                         <th className="table-cell">Status</th>
-                        <th className="table-cell">Total Stock</th>
+                        <th className="table-cell">Live Stock</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
                       {slicePage(filteredInventory, inventoryPage).map((p) => {
-                        const inCarts = p.in_carts || 0
-                        const netAvailable = Math.max(0, p.stock - inCarts)
                         const isLiveFlash = liveTouchedIds.includes(p.id)
                         const lastDelta = liveProductDeltas[p.id]
                         return (
@@ -1681,28 +1811,8 @@ export function AdminPortal({
                             <td className="table-cell text-[#9d5b7f]">
                               {p.sku}
                             </td>
-                            <td className="table-cell">
-                              {inCarts > 0 ? (
-                                <div>
-                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                                    <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
-                                    {inCarts} in bag
-                                  </span>
-                                  {(p.active_buyers || []).length > 0 && (
-                                    <div className="mt-0.5 text-[10px] text-[#9d5b7f]">
-                                      {(p.active_buyers || []).join(", ")}
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-[#9d5b7f]">—</span>
-                              )}
-                            </td>
-                            <td className="table-cell font-bold text-[#be185d]">
-                              {netAvailable}{" "}
-                              <span className="text-[10px] font-normal text-[#9d5b7f]">
-                                (reorder ≤ {p.reorder_level})
-                              </span>
+                            <td className="table-cell font-semibold text-[#6b274e]">
+                              {p.reorder_level}
                             </td>
                             <td className="table-cell">
                               <span className={stockBadge(p).cls}>
