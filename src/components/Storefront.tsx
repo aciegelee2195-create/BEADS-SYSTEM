@@ -3,6 +3,7 @@ import {
   DEFAULT_PRODUCT_IMAGE,
   HERO_BUCKET_IMAGE,
   api,
+  getLiveStreamUrl,
   resolveProductImage,
 } from "../api"
 import type {
@@ -184,6 +185,14 @@ export function Storefront({
   const [cancelError, setCancelError] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
   const [cart, setCart] = useState<Record<number, number>>({})
+  const [liveConnected, setLiveConnected] = useState(false)
+  const [buyerSessionId] = useState(() => {
+    const existing = sessionStorage.getItem("minilikha_buyer_session")
+    if (existing) return existing
+    const created = `buyer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    sessionStorage.setItem("minilikha_buyer_session", created)
+    return created
+  })
   const [toast, setToast] = useState("")
 
   // Inline auth modal when a guest tries to checkout or view orders
@@ -204,7 +213,31 @@ export function Storefront({
   const refreshProducts = async () => {
     try {
       const data = await api.getProducts()
-      setProducts(data.products.filter((p) => p.status !== "Draft"))
+      const activeList = data.products.filter((p) => p.status !== "Draft")
+      setProducts(activeList)
+
+      // Clamp any in-bag item if live stock dropped while customer is shopping
+      setCart((prevCart) => {
+        let changed = false
+        let alertMsg = ""
+        const nextCart = { ...prevCart }
+        for (const [rawId, qty] of Object.entries(prevCart)) {
+          const prod = activeList.find((p) => p.id === Number(rawId))
+          if (!prod || prod.stock <= 0) {
+            delete nextCart[Number(rawId)]
+            changed = true
+            if (prod) alertMsg = `${prod.name} just sold out!`
+          } else if (qty > prod.stock) {
+            nextCart[Number(rawId)] = prod.stock
+            changed = true
+            alertMsg = `Live stock update: only ${prod.stock} left for ${prod.name}`
+          }
+        }
+        if (changed && alertMsg) {
+          window.setTimeout(() => showToast(alertMsg), 0)
+        }
+        return changed ? nextCart : prevCart
+      })
     } catch {
       // keep existing products
     } finally {
@@ -229,12 +262,56 @@ export function Storefront({
     refreshProducts()
     const onFocus = () => refreshProducts()
     window.addEventListener("focus", onFocus)
-    const timer = window.setInterval(refreshProducts, 15000)
+
+    // Real-time Server-Sent Events stock monitor
+    const source = new EventSource(getLiveStreamUrl())
+    source.onopen = () => setLiveConnected(true)
+    source.onmessage = () => {
+      setLiveConnected(true)
+      refreshProducts()
+    }
+    source.onerror = () => setLiveConnected(false)
+
+    const timer = window.setInterval(refreshProducts, 5000)
     return () => {
+      source.close()
       window.removeEventListener("focus", onFocus)
       window.clearInterval(timer)
     }
   }, [])
+
+  // Sync active customer bag / checkout items to live stock monitor
+  useEffect(() => {
+    api
+      .syncActiveCart({
+        sessionId: buyerSessionId,
+        buyerName: user?.name || "Customer",
+        stage: checkoutOpen ? "checkout" : "bag",
+        items: cart,
+      })
+      .catch(() => {})
+  }, [cart, checkoutOpen, user?.name, buyerSessionId])
+
+  useEffect(() => {
+    const clearHold = () => {
+      navigator.sendBeacon?.(
+        "/api/stock/cart-sync",
+        new Blob(
+          [
+            JSON.stringify({
+              sessionId: buyerSessionId,
+              buyerName: user?.name || "Customer",
+              stage: "idle",
+              items: {},
+            }),
+          ],
+          { type: "application/json" },
+        ),
+      )
+    }
+    window.addEventListener("beforeunload", clearHold)
+    return () => window.removeEventListener("beforeunload", clearHold)
+  }, [buyerSessionId, user?.name])
 
   const categoryList = useMemo(() => {
     const extra = Array.from(
@@ -361,6 +438,7 @@ export function Storefront({
             .join(", ")
 
       const { order } = await api.placeOrder({
+        sessionId: buyerSessionId,
         items: cartItems.map((product) => ({
           productId: product.id,
           quantity: cart[product.id],
@@ -666,47 +744,80 @@ export function Storefront({
             </div>
           ) : visibleProducts.length ? (
             <div className="product-grid">
-              {visibleProducts.map((product) => (
-                <article className="product-card" key={product.id}>
-                  <div className="product-image">
-                    <img
-                      src={resolveProductImage(product.image)}
-                      alt={product.name}
-                      onError={(e) => {
-                        if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
-                          e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
-                        }
-                      }}
-                    />
-                    {product.stock <= 0 ? (
-                      <span className="product-badge bg-rose-600 text-white">
-                        Sold out
-                      </span>
-                    ) : (
-                      product.badge && (
-                        <span className="product-badge">{product.badge}</span>
-                      )
-                    )}
-                    <button
-                      type="button"
-                      disabled={product.stock <= 0}
-                      onClick={() => addToCart(product)}
-                    >
-                      <Icon name="plus" size={18} />{" "}
-                      {product.stock <= 0 ? "Out of stock" : "Add to bag"}
-                    </button>
-                  </div>
-                  <div className="product-info">
-                    <div>
-                      <p>
-                        {product.category} · {product.stock} left
-                      </p>
-                      <h3>{product.name}</h3>
+              {visibleProducts.map((product) => {
+                const inMyBag = cart[product.id] || 0
+                const remainingForMe = Math.max(0, product.stock - inMyBag)
+                const othersBuying = Math.max(
+                  0,
+                  (product.in_carts || 0) - inMyBag,
+                )
+                return (
+                  <article className="product-card" key={product.id}>
+                    <div className="product-image">
+                      <img
+                        src={resolveProductImage(product.image)}
+                        alt={product.name}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                          }
+                        }}
+                      />
+                      {product.stock <= 0 ? (
+                        <span className="product-badge bg-rose-600 text-white">
+                          Sold out
+                        </span>
+                      ) : remainingForMe <= 0 ? (
+                        <span className="product-badge bg-[#be185d] text-white">
+                          All {product.stock} in your bag
+                        </span>
+                      ) : remainingForMe <= 5 ? (
+                        <span className="product-badge border-rose-200 bg-rose-50/95 text-rose-600">
+                          ● Only {remainingForMe} left!
+                        </span>
+                      ) : (
+                        product.badge && (
+                          <span className="product-badge">{product.badge}</span>
+                        )
+                      )}
+                      <button
+                        type="button"
+                        disabled={remainingForMe <= 0}
+                        onClick={() => addToCart(product)}
+                      >
+                        <Icon name="plus" size={18} />{" "}
+                        {product.stock <= 0
+                          ? "Out of stock"
+                          : remainingForMe <= 0
+                            ? "Max stock in bag"
+                            : "Add to bag"}
+                      </button>
                     </div>
-                    <strong>₱{product.price.toFixed(2)}</strong>
-                  </div>
-                </article>
-              ))}
+                    <div className="product-info">
+                      <div>
+                        <p className="flex flex-wrap items-center gap-1.5">
+                          <span>
+                            {product.category} · {remainingForMe} left
+                          </span>
+                          {inMyBag > 0 && (
+                            <span className="rounded-full bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
+                              {inMyBag} in bag
+                            </span>
+                          )}
+                          {othersBuying > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                              {othersBuying} buying now
+                            </span>
+                          )}
+                        </p>
+                        <h3>{product.name}</h3>
+                      </div>
+                      <strong>₱{product.price.toFixed(2)}</strong>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           ) : (
             <div className="empty-results">
@@ -818,46 +929,71 @@ export function Storefront({
                 <Icon name="close" />
               </button>
             </div>
+            <div className="flex items-center gap-2 border-b border-[#f8cce0]/60 bg-[#fff5fa]/80 px-7 py-2 text-[11px] font-semibold text-[#be185d]">
+              <span
+                className={`size-2 rounded-full ${
+                  liveConnected
+                    ? "animate-pulse bg-emerald-500"
+                    : "bg-[#ec4899]"
+                }`}
+              />
+              <span>
+                Live Stock Monitor active — stock updates automatically while you shop
+              </span>
+            </div>
             {cartItems.length ? (
               <>
                 <div className="cart-items">
-                  {cartItems.map((product) => (
-                    <div className="cart-item" key={product.id}>
-                      <img
-                        src={resolveProductImage(product.image)}
-                        alt=""
-                        onError={(e) => {
-                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
-                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
-                          }
-                        }}
-                      />
-                      <div>
-                        <h3>{product.name}</h3>
-                        <p>₱{product.price.toFixed(2)}</p>
-                        <div className="quantity">
-                          <button
-                            type="button"
-                            aria-label={`Remove one ${product.name}`}
-                            onClick={() => changeQuantity(product.id, -1)}
-                          >
-                            <Icon name="minus" size={15} />
-                          </button>
-                          <span>{cart[product.id]}</span>
-                          <button
-                            type="button"
-                            aria-label={`Add one ${product.name}`}
-                            onClick={() => changeQuantity(product.id, 1)}
-                          >
-                            <Icon name="plus" size={15} />
-                          </button>
+                  {cartItems.map((product) => {
+                    const remainingAfterBag = Math.max(
+                      0,
+                      product.stock - cart[product.id],
+                    )
+                    return (
+                      <div className="cart-item" key={product.id}>
+                        <img
+                          src={resolveProductImage(product.image)}
+                          alt=""
+                          onError={(e) => {
+                            if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                              e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                            }
+                          }}
+                        />
+                        <div>
+                          <h3>{product.name}</h3>
+                          <p>
+                            ₱{product.price.toFixed(2)} ·{" "}
+                            <span className="font-semibold text-[#be185d]">
+                              {remainingAfterBag} left after bag
+                            </span>{" "}
+                            ({product.stock} in stock)
+                          </p>
+                          <div className="quantity">
+                            <button
+                              type="button"
+                              aria-label={`Remove one ${product.name}`}
+                              onClick={() => changeQuantity(product.id, -1)}
+                            >
+                              <Icon name="minus" size={15} />
+                            </button>
+                            <span>{cart[product.id]}</span>
+                            <button
+                              type="button"
+                              disabled={remainingAfterBag <= 0}
+                              aria-label={`Add one ${product.name}`}
+                              onClick={() => changeQuantity(product.id, 1)}
+                            >
+                              <Icon name="plus" size={15} />
+                            </button>
+                          </div>
                         </div>
+                        <strong>
+                          ₱{(product.price * cart[product.id]).toFixed(2)}
+                        </strong>
                       </div>
-                      <strong>
-                        ₱{(product.price * cart[product.id]).toFixed(2)}
-                      </strong>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
                 <div className="cart-summary">
                   <div>

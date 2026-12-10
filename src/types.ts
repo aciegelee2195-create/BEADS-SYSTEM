@@ -31,6 +31,17 @@ export type Product = {
   badge?: string
   description?: string
   status: string
+  in_carts?: number
+  active_buyers?: string[]
+}
+
+export type LiveStockEvent = {
+  id: string
+  type: "buying" | "purchased" | "cancelled" | "restocked"
+  message: string
+  productIds: number[]
+  deltas?: Record<number, number>
+  timestamp: string
 }
 
 export type PaymentMethod = "GCash" | "Cash on delivery" | "Bank transfer"

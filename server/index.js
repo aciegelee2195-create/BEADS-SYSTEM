@@ -35,6 +35,65 @@ const SHIPPING_FEES = {
   "LBC Express": 120,
 }
 
+// ============================================================================
+// Live Stock Monitoring Hub (Active Customer Bags + Real-Time SSE Stream)
+// ============================================================================
+const ACTIVE_CART_TTL_MS = 5 * 60 * 1000
+const activeCarts = new Map() // sessionId -> { buyerName, stage, items: { [productId]: qty }, updatedAt }
+const stockEvents = [] // recent LiveStockEvent[]
+const sseClients = new Set()
+
+function pruneStaleCarts() {
+  const cutoff = Date.now() - ACTIVE_CART_TTL_MS
+  for (const [sid, entry] of activeCarts.entries()) {
+    if (entry.updatedAt < cutoff) {
+      activeCarts.delete(sid)
+    }
+  }
+}
+
+function summarizeActiveCarts() {
+  pruneStaleCarts()
+  const byProduct = new Map()
+  for (const entry of activeCarts.values()) {
+    for (const [rawId, rawQty] of Object.entries(entry.items || {})) {
+      const pid = Number(rawId)
+      const qty = Math.max(0, Math.floor(Number(rawQty) || 0))
+      if (!pid || qty <= 0) continue
+      if (!byProduct.has(pid)) {
+        byProduct.set(pid, { qty: 0, buyers: new Set() })
+      }
+      const agg = byProduct.get(pid)
+      agg.qty += qty
+      agg.buyers.add(
+        entry.stage === "checkout"
+          ? `${entry.buyerName} (checking out)`
+          : entry.buyerName,
+      )
+    }
+  }
+  return byProduct
+}
+
+function broadcastLiveStock(event) {
+  if (event) {
+    stockEvents.unshift(event)
+    if (stockEvents.length > 15) stockEvents.length = 15
+  }
+  const payload = JSON.stringify({
+    type: "stock_update",
+    event: event || null,
+    timestamp: new Date().toISOString(),
+  })
+  for (const client of sseClients) {
+    try {
+      client.write(`data: ${payload}\n\n`)
+    } catch {
+      sseClients.delete(client)
+    }
+  }
+}
+
 function generateTrackingNumber(shippingMethod) {
   const stamp = Date.now().toString().slice(-8)
   const rand = Math.floor(10 + Math.random() * 90)
@@ -78,13 +137,16 @@ function sanitizeUser(row) {
   return safe
 }
 
-function normalizeProduct(p) {
+function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
+  const active = cartSummary.get(Number(p.id))
   return {
     ...p,
     image: resolveBucketImageUrl(p.image),
     price: Number(p.price),
     stock: Number(p.stock),
     reorder_level: Number(p.reorder_level),
+    in_carts: active ? active.qty : 0,
+    active_buyers: active ? Array.from(active.buyers) : [],
   }
 }
 
@@ -154,6 +216,111 @@ function requireAdmin(req, res, next) {
 // Health check
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "minilikha-api", database: "supabase" })
+})
+
+// Live Stock: Server-Sent Events real-time stream
+app.get("/api/stream", (req, res) => {
+  res.setHeader("Content-Type", "text/event-stream")
+  res.setHeader("Cache-Control", "no-cache, no-transform")
+  res.setHeader("Connection", "keep-alive")
+  res.setHeader("X-Accel-Buffering", "no")
+  if (typeof res.flushHeaders === "function") res.flushHeaders()
+
+  res.write(
+    `data: ${JSON.stringify({ type: "connected", events: stockEvents })}\n\n`,
+  )
+  sseClients.add(res)
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(`: heartbeat ${Date.now()}\n\n`)
+    } catch {
+      clearInterval(heartbeat)
+      sseClients.delete(res)
+    }
+  }, 18000)
+
+  req.on("close", () => {
+    clearInterval(heartbeat)
+    sseClients.delete(res)
+  })
+})
+
+// Live Stock: Recent stock activity events
+app.get("/api/stock/events", (_req, res) => {
+  pruneStaleCarts()
+  res.json({ events: stockEvents })
+})
+
+// Live Stock: Customer active shopping bag / checkout sync
+app.post("/api/stock/cart-sync", async (req, res) => {
+  try {
+    const {
+      sessionId,
+      buyerName = "Customer",
+      stage = "bag",
+      items = {},
+    } = req.body || {}
+    if (!sessionId || typeof sessionId !== "string") {
+      return res.status(400).json({ error: "sessionId is required." })
+    }
+
+    const cleanItems = {}
+    const productIds = []
+    for (const [k, v] of Object.entries(items || {})) {
+      const pid = Number(k)
+      const qty = Math.max(0, Math.floor(Number(v) || 0))
+      if (pid > 0 && qty > 0) {
+        cleanItems[pid] = qty
+        productIds.push(pid)
+      }
+    }
+
+    const prev = activeCarts.get(sessionId)
+    const prevJson = JSON.stringify(prev?.items || {})
+    const nextJson = JSON.stringify(cleanItems)
+    const prevStage = prev?.stage || "idle"
+
+    if (productIds.length === 0) {
+      activeCarts.delete(sessionId)
+      if (prev && Object.keys(prev.items || {}).length > 0) {
+        broadcastLiveStock(null)
+      }
+      return res.json({ ok: true })
+    }
+
+    activeCarts.set(sessionId, {
+      buyerName: String(buyerName || "Customer").trim().slice(0, 50),
+      stage: stage === "checkout" ? "checkout" : "bag",
+      items: cleanItems,
+      updatedAt: Date.now(),
+    })
+
+    if (prevJson !== nextJson || prevStage !== stage) {
+      const { data: prods } = await supabase
+        .from("products")
+        .select("id, name, stock")
+        .in("id", productIds)
+      const summaryParts = (prods || []).map((p) => {
+        const q = cleanItems[p.id] || 0
+        const net = Math.max(0, Number(p.stock) - q)
+        return `${q}× ${p.name} (${net} left after bag)`
+      })
+      const actionLabel =
+        stage === "checkout" ? "is checking out" : "added to bag"
+      broadcastLiveStock({
+        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "buying",
+        message: `${buyerName} ${actionLabel}: ${summaryParts.join(", ")}`,
+        productIds,
+        timestamp: new Date().toISOString(),
+      })
+    }
+
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Cart sync failed." })
+  }
 })
 
 // Auth: Register customer
@@ -347,7 +514,10 @@ app.get("/api/products", async (_req, res) => {
       .select("*")
       .order("id", { ascending: true })
     if (error) throw error
-    res.json({ products: (data || []).map(normalizeProduct) })
+    const cartSummary = summarizeActiveCarts()
+    res.json({
+      products: (data || []).map((p) => normalizeProduct(p, cartSummary)),
+    })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to load products." })
   }
@@ -446,7 +616,15 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       .single()
 
     if (error) return res.status(400).json({ error: error.message })
-    res.status(201).json({ product: normalizeProduct(product) })
+    const normalized = normalizeProduct(product)
+    broadcastLiveStock({
+      id: `evt-${Date.now()}-new`,
+      type: "restocked",
+      message: `Admin added new product: ${normalized.name} (${normalized.stock} in stock)`,
+      productIds: [normalized.id],
+      timestamp: new Date().toISOString(),
+    })
+    res.status(201).json({ product: normalized })
   } catch (err) {
     res.status(500).json({ error: err.message || "Could not create product." })
   }
@@ -519,7 +697,21 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       .single()
 
     if (error) throw error
-    res.json({ product: normalizeProduct(product) })
+    const normalized = normalizeProduct(product)
+    const stockDelta = Number(product.stock) - Number(existing.stock)
+    broadcastLiveStock(
+      stockDelta !== 0
+        ? {
+            id: `evt-${Date.now()}-upd`,
+            type: "restocked",
+            message: `Admin updated ${normalized.name} stock: ${existing.stock} → ${normalized.stock} (${stockDelta > 0 ? `+${stockDelta}` : stockDelta})`,
+            productIds: [normalized.id],
+            deltas: { [normalized.id]: stockDelta },
+            timestamp: new Date().toISOString(),
+          }
+        : null,
+    )
+    res.json({ product: normalized })
   } catch (err) {
     res.status(500).json({ error: err.message || "Could not update product." })
   }
@@ -564,6 +756,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
   try {
     const {
       items,
+      sessionId = "",
       customer_name,
       customer_phone,
       shipping_method,
@@ -729,6 +922,28 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         .eq("id", req.user.id)
     }
 
+    if (sessionId) {
+      activeCarts.delete(String(sessionId))
+    }
+
+    const deltas = {}
+    const boughtSummary = resolvedItems
+      .map((item) => {
+        const left = Math.max(0, Number(item.product.stock) - item.quantity)
+        deltas[item.product.id] = -item.quantity
+        return `${item.quantity}× ${item.product.name} (${left} left)`
+      })
+      .join(", ")
+
+    broadcastLiveStock({
+      id: `evt-${Date.now()}-buy`,
+      type: "purchased",
+      message: `Order ${orderNumber} by ${customer_name.trim()}: ${boughtSummary}`,
+      productIds: resolvedItems.map((i) => i.product.id),
+      deltas,
+      timestamp: new Date().toISOString(),
+    })
+
     const [orderWithItems] = await attachOrderItems([createdOrder])
     res.status(201).json({ order: orderWithItems })
   } catch (err) {
@@ -770,7 +985,10 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       .from("order_items")
       .select("*")
       .eq("order_id", orderId)
+    const cancelDeltas = {}
     for (const item of items || []) {
+      cancelDeltas[item.product_id] =
+        (cancelDeltas[item.product_id] || 0) + Number(item.quantity)
       const { data: prod } = await supabase
         .from("products")
         .select("stock")
@@ -805,6 +1023,14 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       .single()
 
     if (error) throw error
+    broadcastLiveStock({
+      id: `evt-${Date.now()}-cancel`,
+      type: "cancelled",
+      message: `Order ${existing.order_number} cancelled by ${existing.customer_name} — stock restored (${reason})`,
+      productIds: Object.keys(cancelDeltas).map(Number),
+      deltas: cancelDeltas,
+      timestamp: new Date().toISOString(),
+    })
     const [orderWithItems] = await attachOrderItems([updated])
     res.json({ order: orderWithItems })
   } catch (err) {
@@ -929,6 +1155,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .single()
 
     if (error) throw error
+    broadcastLiveStock(null)
     const [orderWithItems] = await attachOrderItems([updated])
     res.json({ order: orderWithItems })
   } catch (err) {
@@ -969,9 +1196,10 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => 
     const cancelledOrders = allOrders.filter(
       (o) => o.order_status === "Cancelled",
     ).length
+    const cartSummary = summarizeActiveCarts()
     const lowStockProducts = (products || [])
       .filter((p) => Number(p.stock) <= Number(p.reorder_level))
-      .map(normalizeProduct)
+      .map((p) => normalizeProduct(p, cartSummary))
     const recentOrders = await attachOrderItems(allOrders.slice(0, 6))
 
     res.json({

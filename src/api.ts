@@ -1,6 +1,7 @@
 import type {
   CustomerSummary,
   DashboardData,
+  LiveStockEvent,
   Order,
   OrderStatus,
   PaymentMethod,
@@ -32,6 +33,10 @@ export function resolveProductImage(raw?: string | null): string {
     return `${SUPABASE_BUCKET_BASE}/${clean}`
   }
   return val
+}
+
+export function getLiveStreamUrl(): string {
+  return `${API_BASE}/api/stream`
 }
 
 export type BucketImage = {
@@ -140,6 +145,20 @@ export const api = {
   getBucketImages: () =>
     request<{ images: BucketImage[] }>("/api/products/bucket-images"),
 
+  getLiveStockEvents: () =>
+    request<{ events: LiveStockEvent[] }>("/api/stock/events"),
+
+  syncActiveCart: (payload: {
+    sessionId: string
+    buyerName: string
+    stage: "bag" | "checkout" | "idle"
+    items: Record<number, number>
+  }) =>
+    request<{ ok: boolean }>("/api/stock/cart-sync", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   createProduct: (
     payload: Partial<Product> & {
       imageDataUrl?: string
@@ -170,6 +189,7 @@ export const api = {
     ),
 
   placeOrder: (payload: {
+    sessionId?: string
     items: { productId: number; quantity: number }[]
     customer_name: string
     customer_phone: string
