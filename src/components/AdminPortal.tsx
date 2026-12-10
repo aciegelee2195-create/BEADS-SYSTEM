@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react"
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import {
   type BucketImage,
   DEFAULT_PRODUCT_IMAGE,
@@ -216,7 +216,13 @@ export function AdminPortal({
     window.setTimeout(() => setNotice(""), 3000)
   }
 
+  const loadingAllRef = useRef(false)
+  const apiDownBackoffUntilRef = useRef(0)
+
   const loadAll = async (silent = false) => {
+    if (loadingAllRef.current) return
+    if (silent && Date.now() < apiDownBackoffUntilRef.current) return
+    loadingAllRef.current = true
     try {
       const [dashRes, ordRes, prodRes, custRes, usrRes] = await Promise.all([
         api.getAdminDashboard(),
@@ -225,15 +231,20 @@ export function AdminPortal({
         api.getAdminCustomers(),
         api.getAdminUsers(),
       ])
+      apiDownBackoffUntilRef.current = 0
       setDashboard(dashRes)
       setOrders(ordRes.orders)
       setProducts(prodRes.products)
       setCustomers(custRes.customers)
       setUsers(usrRes.users)
     } catch (err) {
+      // Back off background polling for 20s if API is restarting (502/network)
+      apiDownBackoffUntilRef.current = Date.now() + 20000
       if (!silent) {
         flash(err instanceof Error ? err.message : "Failed to load admin data")
       }
+    } finally {
+      loadingAllRef.current = false
     }
   }
 
@@ -244,12 +255,19 @@ export function AdminPortal({
       .then((res) => setLiveStockEvents(res.events))
       .catch(() => {})
 
-    const onFocus = () => loadAll(true)
+    const onFocus = () => {
+      apiDownBackoffUntilRef.current = 0
+      loadAll(true)
+    }
     window.addEventListener("focus", onFocus)
 
     // Real-time SSE stock & order monitor
     const source = new EventSource(getLiveStreamUrl())
-    source.onopen = () => setLiveConnected(true)
+    source.onopen = () => {
+      apiDownBackoffUntilRef.current = 0
+      setLiveConnected(true)
+      loadAll(true)
+    }
     source.onmessage = (msg) => {
       setLiveConnected(true)
       try {
@@ -278,9 +296,14 @@ export function AdminPortal({
         loadAll(true)
       }
     }
-    source.onerror = () => setLiveConnected(false)
+    source.onerror = () => {
+      setLiveConnected(false)
+      apiDownBackoffUntilRef.current = Date.now() + 20000
+    }
 
-    const timer = window.setInterval(() => loadAll(true), 6000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) loadAll(true)
+    }, 25000)
     return () => {
       source.close()
       window.removeEventListener("focus", onFocus)

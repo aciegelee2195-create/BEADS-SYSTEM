@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react"
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import {
   DEFAULT_PRODUCT_IMAGE,
   HERO_BUCKET_IMAGE,
@@ -210,9 +210,15 @@ export function Storefront({
     window.setTimeout(() => setToast(""), 2800)
   }
 
+  const refreshingRef = useRef(false)
+  const backoffUntilRef = useRef(0)
+
   const refreshProducts = async () => {
+    if (refreshingRef.current || Date.now() < backoffUntilRef.current) return
+    refreshingRef.current = true
     try {
       const data = await api.getProducts()
+      backoffUntilRef.current = 0
       const activeList = data.products.filter((p) => p.status !== "Draft")
       setProducts(activeList)
 
@@ -239,8 +245,9 @@ export function Storefront({
         return changed ? nextCart : prevCart
       })
     } catch {
-      // keep existing products
+      backoffUntilRef.current = Date.now() + 20000
     } finally {
+      refreshingRef.current = false
       setLoadingProducts(false)
     }
   }
@@ -260,19 +267,31 @@ export function Storefront({
 
   useEffect(() => {
     refreshProducts()
-    const onFocus = () => refreshProducts()
+    const onFocus = () => {
+      backoffUntilRef.current = 0
+      refreshProducts()
+    }
     window.addEventListener("focus", onFocus)
 
     // Real-time Server-Sent Events stock monitor
     const source = new EventSource(getLiveStreamUrl())
-    source.onopen = () => setLiveConnected(true)
+    source.onopen = () => {
+      backoffUntilRef.current = 0
+      setLiveConnected(true)
+      refreshProducts()
+    }
     source.onmessage = () => {
       setLiveConnected(true)
       refreshProducts()
     }
-    source.onerror = () => setLiveConnected(false)
+    source.onerror = () => {
+      setLiveConnected(false)
+      backoffUntilRef.current = Date.now() + 20000
+    }
 
-    const timer = window.setInterval(refreshProducts, 5000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshProducts()
+    }, 25000)
     return () => {
       source.close()
       window.removeEventListener("focus", onFocus)
