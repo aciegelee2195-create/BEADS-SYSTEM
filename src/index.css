@@ -1,7 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lobster&display=swap');
+@import 'bootstrap/dist/css/bootstrap.min.css' layer(base);
 @import 'tailwindcss';
 
 :root {
+  --bs-primary: #ec4899;
+  --bs-primary-rgb: 236, 72, 153;
+  --bs-link-color: #be185d;
+  --bs-link-hover-color: #9d174d;
   color: #4a1936;
   background: #fff5f9;
   font-family: 'DM Sans', sans-serif;
@@ -1929,4 +1934,82 @@ footer small {
 .status-pill-cancelled {
   background: #ffe4ec;
   color: #d63a5f;
+}
+
+/* =========================================================
+   Bootstrap 5 Glass Pink Pagination & Badges
+   ========================================================= */
+.glass-pagination-bar {
+  padding: 12px 18px;
+  border-top: 1px solid rgba(248, 204, 224, 0.75);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(255, 240, 248, 0.62));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-pagination-bar.glass-pagination-standalone {
+  margin-top: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(219, 39, 119, 0.10);
+}
+
+.glass-pagination-summary {
+  color: #7c385e;
+  font-size: 12px;
+}
+
+.glass-pagination-summary strong {
+  color: #4a1936;
+  font-weight: 700;
+}
+
+.glass-pink-badge {
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(253, 231, 243, 0.92);
+  color: #be185d;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+}
+
+.glass-pink-pagination {
+  gap: 5px;
+}
+
+.glass-pink-pagination .page-item .page-link {
+  border: 1px solid rgba(245, 191, 216, 0.85);
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(10px);
+  color: #6b274e;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  box-shadow: 0 2px 8px rgba(219, 39, 119, 0.06);
+  transition: all 150ms ease;
+}
+
+.glass-pink-pagination .page-item .page-link:hover {
+  border-color: #ec4899;
+  background: #fde7f3;
+  color: #be185d;
+}
+
+.glass-pink-pagination .page-item .page-link:focus {
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.20);
+}
+
+.glass-pink-pagination .page-item.active .page-link {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: linear-gradient(135deg, #f472b6 0%, #ec4899 55%, #db2777 100%);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(219, 39, 119, 0.28);
+}
+
+.glass-pink-pagination .page-item.disabled .page-link {
+  border-color: rgba(245, 191, 216, 0.45);
+  background: rgba(255, 255, 255, 0.45);
+  color: #c493ad;
+  box-shadow: none;
 }

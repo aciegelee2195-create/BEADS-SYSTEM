@@ -6,6 +6,7 @@ import {
   getLiveStreamUrl,
   resolveProductImage,
 } from "../api"
+import { GlassPagination } from "./GlassPagination"
 import type {
   CustomerSummary,
   DashboardData,
@@ -146,10 +147,17 @@ export function AdminPortal({
     useState<CustomerSummary | null>(null)
   const [inventoryQuery, setInventoryQuery] = useState("")
 
-  // Reports analytics period filter
+  // Reports analytics period filter & table pagination states
   const [reportRange, setReportRange] = useState<
     "all" | "30d" | "7d" | "today"
   >("all")
+  const [salesPage, setSalesPage] = useState(1)
+  const [productsPage, setProductsPage] = useState(1)
+  const [customersPage, setCustomersPage] = useState(1)
+  const [inventoryPage, setInventoryPage] = useState(1)
+  const [reportLedgerPage, setReportLedgerPage] = useState(1)
+  const [usersPage, setUsersPage] = useState(1)
+  const ADMIN_PAGE_SIZE = 6
 
   // User invite modal
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -549,6 +557,33 @@ export function AdminPortal({
         p.sku.toLowerCase().includes(q),
     )
   }, [products, inventoryQuery])
+
+  useEffect(() => {
+    setSalesPage(1)
+  }, [salesQuery, salesStatusFilter])
+
+  useEffect(() => {
+    setProductsPage(1)
+  }, [productQuery, productCategory])
+
+  useEffect(() => {
+    setCustomersPage(1)
+  }, [customerQuery])
+
+  useEffect(() => {
+    setInventoryPage(1)
+  }, [inventoryQuery])
+
+  useEffect(() => {
+    setReportLedgerPage(1)
+  }, [reportRange])
+
+  const slicePage = <T,>(items: T[], page: number) => {
+    const totalPages = Math.max(1, Math.ceil(items.length / ADMIN_PAGE_SIZE))
+    const safe = Math.min(Math.max(1, page), totalPages)
+    const start = (safe - 1) * ADMIN_PAGE_SIZE
+    return items.slice(start, start + ADMIN_PAGE_SIZE)
+  }
 
   const reportOrders = useMemo(() => {
     if (reportRange === "all") return orders
@@ -1215,7 +1250,7 @@ export function AdminPortal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
-                      {filteredOrders.map((order) => (
+                      {slicePage(filteredOrders, salesPage).map((order) => (
                         <tr key={order.id} className="hover:bg-[#fff8fc]">
                           <td className="table-cell">
                             <div className="font-bold text-[#4a1936]">
@@ -1287,6 +1322,13 @@ export function AdminPortal({
                     </tbody>
                   </table>
                 </div>
+                <GlassPagination
+                  currentPage={salesPage}
+                  totalItems={filteredOrders.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="orders"
+                  onPageChange={setSalesPage}
+                />
               </div>
             </div>
           )}
@@ -1353,7 +1395,7 @@ export function AdminPortal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
-                      {filteredProducts.map((p) => (
+                      {slicePage(filteredProducts, productsPage).map((p) => (
                         <tr key={p.id} className="hover:bg-[#fff8fc]">
                           <td className="product-cell">
                             <div className="flex items-center gap-3">
@@ -1415,6 +1457,13 @@ export function AdminPortal({
                     </tbody>
                   </table>
                 </div>
+                <GlassPagination
+                  currentPage={productsPage}
+                  totalItems={filteredProducts.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="products"
+                  onPageChange={setProductsPage}
+                />
               </div>
             </div>
           )}
@@ -1453,7 +1502,7 @@ export function AdminPortal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
-                      {filteredCustomers.map((c) => (
+                      {slicePage(filteredCustomers, customersPage).map((c) => (
                         <tr key={c.id} className="hover:bg-[#fff8fc]">
                           <td className="table-cell font-bold text-[#be185d]">
                             #USR-{String(c.id).padStart(4, "0")}
@@ -1492,6 +1541,13 @@ export function AdminPortal({
                     </tbody>
                   </table>
                 </div>
+                <GlassPagination
+                  currentPage={customersPage}
+                  totalItems={filteredCustomers.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="customers"
+                  onPageChange={setCustomersPage}
+                />
               </div>
             </div>
           )}
@@ -1589,7 +1645,7 @@ export function AdminPortal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
-                      {filteredInventory.map((p) => {
+                      {slicePage(filteredInventory, inventoryPage).map((p) => {
                         const inCarts = p.in_carts || 0
                         const netAvailable = Math.max(0, p.stock - inCarts)
                         const isLiveFlash = liveTouchedIds.includes(p.id)
@@ -1687,6 +1743,13 @@ export function AdminPortal({
                     </tbody>
                   </table>
                 </div>
+                <GlassPagination
+                  currentPage={inventoryPage}
+                  totalItems={filteredInventory.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="inventory items"
+                  onPageChange={setInventoryPage}
+                />
               </div>
             </div>
           )}
@@ -2138,7 +2201,7 @@ export function AdminPortal({
                           </td>
                         </tr>
                       ) : (
-                        reportOrders.map((o) => (
+                        slicePage(reportOrders, reportLedgerPage).map((o) => (
                           <tr key={o.id} className="hover:bg-[#fff8fc]">
                             <td className="table-cell">
                               <div className="font-bold text-[#4a1936]">
@@ -2191,6 +2254,13 @@ export function AdminPortal({
                     )}
                   </table>
                 </div>
+                <GlassPagination
+                  currentPage={reportLedgerPage}
+                  totalItems={reportOrders.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="ledger entries"
+                  onPageChange={setReportLedgerPage}
+                />
               </div>
             </div>
           )}
@@ -2223,7 +2293,7 @@ export function AdminPortal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#fdf0f7]">
-                    {users.map((u) => (
+                    {slicePage(users, usersPage).map((u) => (
                       <tr key={u.id}>
                         <td className="table-cell font-bold text-[#4a1936]">
                           {u.name}
@@ -2237,6 +2307,13 @@ export function AdminPortal({
                     ))}
                   </tbody>
                 </table>
+                <GlassPagination
+                  currentPage={usersPage}
+                  totalItems={users.length}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  itemLabel="team accounts"
+                  onPageChange={setUsersPage}
+                />
               </div>
             </div>
           )}

@@ -6,6 +6,7 @@ import {
   getLiveStreamUrl,
   resolveProductImage,
 } from "../api"
+import { GlassPagination } from "./GlassPagination"
 import type {
   Order,
   OrderStatus,
@@ -146,6 +147,8 @@ export function Storefront({
 
   const [activeCategory, setActiveCategory] = useState("All")
   const [query, setQuery] = useState("")
+  const [shopPage, setShopPage] = useState(1)
+  const [ordersPage, setOrdersPage] = useState(1)
   const [showSearch, setShowSearch] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -371,6 +374,21 @@ export function Storefront({
     )
   }, [products, activeCategory, query])
 
+  const SHOP_PAGE_SIZE = 6
+  useEffect(() => {
+    setShopPage(1)
+  }, [activeCategory, query])
+
+  const paginatedProducts = useMemo(() => {
+    const totalPages = Math.max(
+      1,
+      Math.ceil(visibleProducts.length / SHOP_PAGE_SIZE),
+    )
+    const safe = Math.min(shopPage, totalPages)
+    const start = (safe - 1) * SHOP_PAGE_SIZE
+    return visibleProducts.slice(start, start + SHOP_PAGE_SIZE)
+  }, [visibleProducts, shopPage])
+
   const itemCount = Object.values(cart).reduce(
     (sum, quantity) => sum + quantity,
     0,
@@ -590,6 +608,21 @@ export function Storefront({
     return myOrders.filter((o) => o.order_status === orderTab)
   }, [myOrders, orderTab])
 
+  const ORDERS_PAGE_SIZE = 4
+  useEffect(() => {
+    setOrdersPage(1)
+  }, [orderTab])
+
+  const paginatedMyOrders = useMemo(() => {
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filteredOrders.length / ORDERS_PAGE_SIZE),
+    )
+    const safe = Math.min(ordersPage, totalPages)
+    const start = (safe - 1) * ORDERS_PAGE_SIZE
+    return filteredOrders.slice(start, start + ORDERS_PAGE_SIZE)
+  }, [filteredOrders, ordersPage])
+
   const initials = (user?.name || "Guest")
     .split(" ")
     .map((p) => p[0])
@@ -762,8 +795,9 @@ export function Storefront({
               <h3>Loading MiniLikha treasures...</h3>
             </div>
           ) : visibleProducts.length ? (
-            <div className="product-grid">
-              {visibleProducts.map((product) => {
+            <>
+              <div className="product-grid">
+                {paginatedProducts.map((product) => {
                 const inMyBag = cart[product.id] || 0
                 const remainingForMe = Math.max(0, product.stock - inMyBag)
                 const othersBuying = Math.max(
@@ -837,7 +871,21 @@ export function Storefront({
                   </article>
                 )
               })}
-            </div>
+              </div>
+              <GlassPagination
+                currentPage={shopPage}
+                totalItems={visibleProducts.length}
+                pageSize={SHOP_PAGE_SIZE}
+                itemLabel="handmade treasures"
+                className="glass-pagination-standalone"
+                onPageChange={(next) => {
+                  setShopPage(next)
+                  document
+                    .getElementById("shop")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }}
+              />
+            </>
           ) : (
             <div className="empty-results">
               <h3>No tiny treasures found</h3>
@@ -1239,7 +1287,8 @@ export function Storefront({
                   </p>
                 </div>
               ) : (
-                filteredOrders.map((order) => (
+                <>
+                  {paginatedMyOrders.map((order) => (
                   <article
                     key={order.id}
                     className="rounded-xl border border-[#fbd9ec] bg-[#fffafd] p-4"
@@ -1346,7 +1395,16 @@ export function Storefront({
                       </div>
                     </div>
                   </article>
-                ))
+                  ))}
+                  <GlassPagination
+                    currentPage={ordersPage}
+                    totalItems={filteredOrders.length}
+                    pageSize={ORDERS_PAGE_SIZE}
+                    itemLabel="orders"
+                    className="rounded-2xl border border-white/85"
+                    onPageChange={setOrdersPage}
+                  />
+                </>
               )}
             </div>
           </section>
