@@ -146,6 +146,11 @@ export function AdminPortal({
     useState<CustomerSummary | null>(null)
   const [inventoryQuery, setInventoryQuery] = useState("")
 
+  // Reports analytics period filter
+  const [reportRange, setReportRange] = useState<
+    "all" | "30d" | "7d" | "today"
+  >("all")
+
   // User invite modal
   const [inviteOpen, setInviteOpen] = useState(false)
 
@@ -211,7 +216,7 @@ export function AdminPortal({
     window.setTimeout(() => setNotice(""), 3000)
   }
 
-  const loadAll = async () => {
+  const loadAll = async (silent = false) => {
     try {
       const [dashRes, ordRes, prodRes, custRes, usrRes] = await Promise.all([
         api.getAdminDashboard(),
@@ -226,7 +231,9 @@ export function AdminPortal({
       setCustomers(custRes.customers)
       setUsers(usrRes.users)
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Failed to load admin data")
+      if (!silent) {
+        flash(err instanceof Error ? err.message : "Failed to load admin data")
+      }
     }
   }
 
@@ -237,7 +244,7 @@ export function AdminPortal({
       .then((res) => setLiveStockEvents(res.events))
       .catch(() => {})
 
-    const onFocus = () => loadAll()
+    const onFocus = () => loadAll(true)
     window.addEventListener("focus", onFocus)
 
     // Real-time SSE stock & order monitor
@@ -265,15 +272,15 @@ export function AdminPortal({
               }, 6000)
             }
           }
-          loadAll()
+          loadAll(true)
         }
       } catch {
-        loadAll()
+        loadAll(true)
       }
     }
     source.onerror = () => setLiveConnected(false)
 
-    const timer = window.setInterval(loadAll, 6000)
+    const timer = window.setInterval(() => loadAll(true), 6000)
     return () => {
       source.close()
       window.removeEventListener("focus", onFocus)
@@ -520,26 +527,198 @@ export function AdminPortal({
     )
   }, [products, inventoryQuery])
 
+  const reportOrders = useMemo(() => {
+    if (reportRange === "all") return orders
+    const now = Date.now()
+    const cutoff =
+      reportRange === "today"
+        ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
+        : reportRange === "7d"
+          ? now - 7 * 24 * 60 * 60 * 1000
+          : now - 30 * 24 * 60 * 60 * 1000
+    return orders.filter((o) => new Date(o.placed_at).getTime() >= cutoff)
+  }, [orders, reportRange])
+
   const paymentBreakdown = useMemo(() => {
     const map: Record<string, { count: number; total: number }> = {
       "Bank transfer": { count: 0, total: 0 },
       GCash: { count: 0, total: 0 },
       "Cash on delivery": { count: 0, total: 0 },
     }
-    for (const o of orders) {
+    for (const o of reportOrders) {
       if (o.order_status === "Cancelled") continue
       if (!map[o.payment_method]) map[o.payment_method] = { count: 0, total: 0 }
       map[o.payment_method].count += 1
       map[o.payment_method].total += o.total
     }
     return map
-  }, [orders])
+  }, [reportOrders])
+
+  const reportAnalytics = useMemo(() => {
+    const validOrders = reportOrders.filter((o) => o.order_status !== "Cancelled")
+    const cancelledOrders = reportOrders.filter(
+      (o) => o.order_status === "Cancelled",
+    )
+    const netRevenue = validOrders.reduce((s, o) => s + o.total, 0)
+    const paidRevenue = validOrders
+      .filter((o) => o.payment_status === "Paid")
+      .reduce((s, o) => s + o.total, 0)
+    const pendingRevenue = Math.max(0, netRevenue - paidRevenue)
+    const shippingCollected = validOrders.reduce((s, o) => s + o.shipping_fee, 0)
+    const unitsSold = validOrders.reduce(
+      (s, o) => s + o.items.reduce((is, i) => is + i.quantity, 0),
+      0,
+    )
+    const avgOrderValue = validOrders.length ? netRevenue / validOrders.length : 0
+    const completedCount = reportOrders.filter(
+      (o) => o.order_status === "Completed" || o.order_status === "Shipped",
+    ).length
+
+    // Daily sales trend (group by YYYY-MM-DD, up to last 7 dates with activity)
+    const dailyMap = new Map<
+      string,
+      { label: string; revenue: number; orders: number }
+    >()
+    for (const o of [...validOrders].reverse()) {
+      const d = new Date(o.placed_at)
+      const key = d.toISOString().slice(0, 10)
+      const label = d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+      const cur = dailyMap.get(key) || { label, revenue: 0, orders: 0 }
+      cur.revenue += o.total
+      cur.orders += 1
+      dailyMap.set(key, cur)
+    }
+    const dailySeries = Array.from(dailyMap.values()).slice(-7)
+    const maxDailyRevenue = Math.max(
+      1,
+      ...dailySeries.map((d) => d.revenue),
+    )
+
+    // Order status counts
+    const statusCounts: Record<OrderStatus, number> = {
+      Pending: 0,
+      Processing: 0,
+      Shipped: 0,
+      Completed: 0,
+      Cancelled: 0,
+    }
+    for (const o of reportOrders) {
+      statusCounts[o.order_status] = (statusCounts[o.order_status] || 0) + 1
+    }
+
+    // Top products & Category revenue
+    const productById = new Map(products.map((p) => [p.id, p]))
+    const prodSales = new Map<
+      number,
+      {
+        id: number
+        name: string
+        image: string
+        category: string
+        units: number
+        revenue: number
+        stock: number
+      }
+    >()
+    const categorySales = new Map<string, { revenue: number; units: number }>()
+
+    for (const o of validOrders) {
+      for (const item of o.items) {
+        const liveProd = productById.get(item.product_id)
+        const cat = liveProd?.category || "Other"
+        const pEntry = prodSales.get(item.product_id) || {
+          id: item.product_id,
+          name: item.product_name,
+          image: liveProd?.image || item.product_image,
+          category: cat,
+          units: 0,
+          revenue: 0,
+          stock: liveProd?.stock ?? 0,
+        }
+        pEntry.units += item.quantity
+        pEntry.revenue += item.line_total
+        prodSales.set(item.product_id, pEntry)
+
+        const cEntry = categorySales.get(cat) || { revenue: 0, units: 0 }
+        cEntry.revenue += item.line_total
+        cEntry.units += item.quantity
+        categorySales.set(cat, cEntry)
+      }
+    }
+
+    const topProducts = Array.from(prodSales.values())
+      .sort((a, b) => b.revenue - a.revenue || b.units - a.units)
+      .slice(0, 6)
+
+    const categoriesRanked = Array.from(categorySales.entries())
+      .map(([name, val]) => ({ name, ...val }))
+      .sort((a, b) => b.revenue - a.revenue)
+
+    // Courier distribution
+    const courierMap = new Map<string, { count: number; total: number }>()
+    for (const o of validOrders) {
+      const cur = courierMap.get(o.shipping_method) || { count: 0, total: 0 }
+      cur.count += 1
+      cur.total += o.total
+      courierMap.set(o.shipping_method, cur)
+    }
+    const couriers = Array.from(courierMap.entries())
+      .map(([name, val]) => ({ name, ...val }))
+      .sort((a, b) => b.count - a.count)
+
+    // Cancellation reasons summary
+    const reasonMap = new Map<string, number>()
+    for (const o of cancelledOrders) {
+      const r = o.cancel_reason || "Cancelled by Admin / No reason specified"
+      reasonMap.set(r, (reasonMap.get(r) || 0) + 1)
+    }
+    const cancelReasons = Array.from(reasonMap.entries())
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count)
+
+    // Inventory valuation
+    const totalStockUnits = products.reduce((s, p) => s + p.stock, 0)
+    const inventoryRetailValue = products.reduce(
+      (s, p) => s + p.stock * p.price,
+      0,
+    )
+    const lowOrOutCount = products.filter(
+      (p) => p.stock <= p.reorder_level,
+    ).length
+
+    return {
+      validOrders,
+      cancelledOrders,
+      netRevenue,
+      paidRevenue,
+      pendingRevenue,
+      shippingCollected,
+      unitsSold,
+      avgOrderValue,
+      completedCount,
+      dailySeries,
+      maxDailyRevenue,
+      statusCounts,
+      topProducts,
+      categoriesRanked,
+      couriers,
+      cancelReasons,
+      totalStockUnits,
+      inventoryRetailValue,
+      lowOrOutCount,
+      prodSales,
+    }
+  }, [reportOrders, products])
 
   const downloadCsvReport = () => {
     const headers = [
       "Order Number",
       "Customer",
       "Email",
+      "Courier",
       "Payment Method",
       "Bank",
       "Reference",
@@ -547,13 +726,16 @@ export function AdminPortal({
       "Order Status",
       "Tracking Number",
       "Cancel Reason",
+      "Subtotal",
+      "Shipping Fee",
       "Total",
       "Placed At",
     ]
-    const rows = orders.map((o) => [
+    const rows = reportOrders.map((o) => [
       o.order_number,
       o.customer_name,
       o.customer_email,
+      o.shipping_method,
       o.payment_method,
       o.bank_name,
       o.payment_reference,
@@ -561,6 +743,8 @@ export function AdminPortal({
       o.order_status,
       o.tracking_number || "",
       o.cancel_reason || "",
+      o.subtotal.toFixed(2),
+      o.shipping_fee.toFixed(2),
       o.total.toFixed(2),
       o.placed_at,
     ])
@@ -571,7 +755,47 @@ export function AdminPortal({
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `minilikha-orders-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `minilikha-sales-report-${reportRange}-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const downloadInventoryCsvReport = () => {
+    const headers = [
+      "SKU",
+      "Product Name",
+      "Category",
+      "Unit Price",
+      "Stock Left",
+      "Reorder Level",
+      "Stock Retail Valuation",
+      "Units Sold",
+      "Gross Revenue",
+      "Status",
+    ]
+    const rows = products.map((p) => {
+      const sold = reportAnalytics.prodSales.get(p.id)
+      return [
+        p.sku,
+        p.name,
+        p.category,
+        p.price.toFixed(2),
+        p.stock,
+        p.reorder_level,
+        (p.price * p.stock).toFixed(2),
+        sold?.units || 0,
+        (sold?.revenue || 0).toFixed(2),
+        stockBadge(p).label,
+      ]
+    })
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `minilikha-inventory-report-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -689,7 +913,7 @@ export function AdminPortal({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={loadAll}
+              onClick={() => loadAll(false)}
               className="rounded-xl border border-[#f5bfd8] bg-white px-3 py-1.5 text-xs font-bold text-[#be185d] hover:bg-[#fff5fa]"
             >
               Refresh
@@ -1446,34 +1670,504 @@ export function AdminPortal({
 
           {active === "Reports" && (
             <div className="reports-page space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* Header, Period Filter & Export Actions */}
+              <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                    Business Insights
+                    Business Insights & Financial Analytics
                   </p>
-                  <h1 className="text-2xl font-bold text-[#4a1936]">Reports</h1>
+                  <h1 className="text-2xl font-bold text-[#4a1936]">
+                    Analytics & Reports
+                  </h1>
+                  <p className="mt-0.5 text-xs text-[#9d5b7f]">
+                    Generated {new Date().toLocaleDateString()} · Live Supabase sales, product, and inventory performance
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={downloadCsvReport}
-                >
-                  Export Orders CSV
-                </button>
+
+                <div className="no-print flex flex-wrap items-center gap-2">
+                  <div className="flex rounded-xl border border-white/80 bg-white/70 p-1 backdrop-blur-md">
+                    {(
+                      [
+                        ["all", "All Time"],
+                        ["30d", "Last 30 Days"],
+                        ["7d", "Last 7 Days"],
+                        ["today", "Today"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setReportRange(key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          reportRange === key
+                            ? "bg-[#ec4899] text-white shadow-sm"
+                            : "text-[#6b274e] hover:bg-[#fde7f3]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={downloadInventoryCsvReport}
+                    className="rounded-xl border border-[#f5bfd8] bg-white/85 px-3.5 py-2 text-xs font-bold text-[#be185d] backdrop-blur-sm transition hover:bg-[#fde7f3]"
+                  >
+                    Export Inventory CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-xl border border-[#f5bfd8] bg-white/85 px-3.5 py-2 text-xs font-bold text-[#4a1936] backdrop-blur-sm transition hover:bg-[#fde7f3]"
+                  >
+                    Print / PDF Report
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={downloadCsvReport}
+                  >
+                    Export Sales CSV
+                  </button>
+                </div>
               </div>
 
+              {/* 4 Executive Summary KPI Cards */}
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="panel p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#9d5b7f]">
+                    Net Sales Revenue
+                  </p>
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                    ₱{reportAnalytics.netRevenue.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#be185d]">
+                    ₱{reportAnalytics.paidRevenue.toLocaleString()} verified paid · ₱{reportAnalytics.pendingRevenue.toLocaleString()} awaiting
+                  </p>
+                </div>
+
+                <div className="panel p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#9d5b7f]">
+                    Avg Order Value & Volume
+                  </p>
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                    ₱{reportAnalytics.avgOrderValue.toLocaleString("en-PH", { maximumFractionDigits: 0 })}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#ec4899]">
+                    {reportAnalytics.validOrders.length} active order(s) · {reportAnalytics.unitsSold} item(s) sold
+                  </p>
+                </div>
+
+                <div className="panel p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#9d5b7f]">
+                    Order Health & Cancellations
+                  </p>
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                    {reportOrders.length
+                      ? `${Math.round((reportAnalytics.validOrders.length / reportOrders.length) * 100)}%`
+                      : "100%"}{" "}
+                    <span className="text-sm font-semibold text-[#9d5b7f]">
+                      retained
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#6b274e]">
+                    {reportAnalytics.completedCount} shipped/completed ·{" "}
+                    <span className="text-rose-600">
+                      {reportAnalytics.cancelledOrders.length} cancelled
+                    </span>
+                  </p>
+                </div>
+
+                <div className="panel p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#9d5b7f]">
+                    Inventory Retail Valuation
+                  </p>
+                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                    ₱{reportAnalytics.inventoryRetailValue.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#9d5b7f]">
+                    {reportAnalytics.totalStockUnits} total units ·{" "}
+                    <span className="text-[#be185d]">
+                      {reportAnalytics.lowOrOutCount} low/out of stock
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Payment Channel Cards */}
               <div className="grid gap-4 md:grid-cols-3">
-                {Object.entries(paymentBreakdown).map(([method, stats]) => (
-                  <div key={method} className="panel p-5">
-                    <p className="text-xs font-bold text-[#9d5b7f]">{method}</p>
-                    <p className="mt-2 text-2xl font-bold text-[#4a1936]">
-                      ₱{stats.total.toLocaleString()}
+                {Object.entries(paymentBreakdown).map(([method, stats]) => {
+                  const share = reportAnalytics.netRevenue
+                    ? Math.round((stats.total / reportAnalytics.netRevenue) * 100)
+                    : 0
+                  return (
+                    <div key={method} className="panel p-5">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-[#9d5b7f]">
+                          {method}
+                        </p>
+                        <span className="rounded-full bg-[#fde7f3] px-2.5 py-0.5 text-[11px] font-bold text-[#be185d]">
+                          {share}% of sales
+                        </span>
+                      </div>
+                      <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                        ₱{stats.total.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                      </p>
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#fce4f1]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#f472b6] to-[#db2777]"
+                          style={{ width: `${Math.max(share, stats.count ? 6 : 0)}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-xs font-semibold text-[#ec4899]">
+                        {stats.count} order(s)
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Charts Row: Revenue Trend Bar Chart + Order Status Breakdown */}
+              <div className="grid gap-6 lg:grid-cols-3">
+                <div className="panel p-5 lg:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#4a1936]">
+                        Sales Revenue Trend
+                      </h2>
+                      <p className="text-[11px] text-[#9d5b7f]">
+                        Net revenue grouped by order date (excluding cancelled orders)
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#fff5fa] px-3 py-1 text-[11px] font-bold text-[#be185d]">
+                      Shipping collected: ₱{reportAnalytics.shippingCollected.toLocaleString()}
+                    </span>
+                  </div>
+
+                  {reportAnalytics.dailySeries.length === 0 ? (
+                    <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#f5bfd8] bg-[#fff5fa]/60 text-xs text-[#9d5b7f]">
+                      No sales recorded in this date range yet.
+                    </div>
+                  ) : (
+                    <div className="flex h-52 items-end gap-3 rounded-2xl bg-[#fff5fa]/70 px-4 pt-8 pb-3">
+                      {reportAnalytics.dailySeries.map((day) => {
+                        const heightPct = Math.max(
+                          10,
+                          Math.round(
+                            (day.revenue / reportAnalytics.maxDailyRevenue) * 100,
+                          ),
+                        )
+                        return (
+                          <div
+                            key={day.label}
+                            className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                          >
+                            <span className="text-[10px] font-bold text-[#be185d]">
+                              ₱{day.revenue.toLocaleString()}
+                            </span>
+                            <div className="flex w-full max-w-[54px] flex-1 items-end">
+                              <div
+                                title={`${day.label}: ₱${day.revenue.toLocaleString()} (${day.orders} orders)`}
+                                className="w-full rounded-t-xl bg-gradient-to-t from-[#be185d] via-[#ec4899] to-[#f9a8d4] shadow-md shadow-pink-500/20 transition-all"
+                                style={{ height: `${heightPct}%` }}
+                              />
+                            </div>
+                            <span className="text-[11px] font-bold text-[#4a1936]">
+                              {day.label}
+                            </span>
+                            <span className="text-[10px] text-[#9d5b7f]">
+                              {day.orders} ord
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="panel p-5">
+                  <h2 className="text-sm font-bold text-[#4a1936]">
+                    Order Status Distribution
+                  </h2>
+                  <p className="text-[11px] text-[#9d5b7f]">
+                    {reportOrders.length} total order(s) in selected period
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    {orderStatuses.map((status) => {
+                      const count = reportAnalytics.statusCounts[status] || 0
+                      const pct = reportOrders.length
+                        ? Math.round((count / reportOrders.length) * 100)
+                        : 0
+                      return (
+                        <div key={status}>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className={orderBadgeClass(status)}>
+                              {status}
+                            </span>
+                            <span className="font-bold text-[#4a1936]">
+                              {count} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#fce4f1]">
+                            <div
+                              className={`h-full rounded-full ${
+                                status === "Cancelled"
+                                  ? "bg-rose-500"
+                                  : status === "Completed"
+                                    ? "bg-emerald-500"
+                                    : "bg-[#ec4899]"
+                              }`}
+                              style={{ width: `${Math.max(pct, count ? 6 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Top-Selling Products + Category & Courier Breakdown */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="panel p-5">
+                  <div className="flex items-center justify-between pb-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#4a1936]">
+                        Top-Selling Products
+                      </h2>
+                      <p className="text-[11px] text-[#9d5b7f]">
+                        Ranked by sales revenue & units sold
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-[#ec4899]">
+                      {reportAnalytics.unitsSold} units total
+                    </span>
+                  </div>
+
+                  {reportAnalytics.topProducts.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-[#9d5b7f]">
+                      No product sales in this period yet.
                     </p>
-                    <p className="mt-1 text-xs text-[#ec4899]">
-                      {stats.count} order(s)
+                  ) : (
+                    <div className="divide-y divide-[#fdf0f7]">
+                      {reportAnalytics.topProducts.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#fde7f3] text-[11px] font-bold text-[#be185d]">
+                              {idx + 1}
+                            </span>
+                            <img
+                              src={resolveProductImage(item.image)}
+                              alt=""
+                              className="size-10 rounded-lg object-cover"
+                              onError={(e) => {
+                                if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                                  e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                }
+                              }}
+                            />
+                            <div>
+                              <p className="font-bold text-[#4a1936]">
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] text-[#9d5b7f]">
+                                {item.category} · {item.stock} left in stock
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-[#be185d]">
+                              ₱{item.revenue.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                            </p>
+                            <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                              {item.units} sold
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-6">
+                  <div className="panel p-5">
+                    <h2 className="text-sm font-bold text-[#4a1936]">
+                      Revenue by Category & Courier
+                    </h2>
+                    <div className="mt-3 space-y-2.5">
+                      {reportAnalytics.categoriesRanked.length === 0 ? (
+                        <p className="text-xs text-[#9d5b7f]">
+                          No category sales recorded yet.
+                        </p>
+                      ) : (
+                        reportAnalytics.categoriesRanked.map((cat) => {
+                          const maxCat =
+                            reportAnalytics.categoriesRanked[0]?.revenue || 1
+                          const pct = Math.max(
+                            8,
+                            Math.round((cat.revenue / maxCat) * 100),
+                          )
+                          return (
+                            <div key={cat.name} className="text-xs">
+                              <div className="flex justify-between font-semibold">
+                                <span className="text-[#4a1936]">
+                                  {cat.name} ({cat.units} sold)
+                                </span>
+                                <span className="text-[#be185d]">
+                                  ₱{cat.revenue.toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#fce4f1]">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-[#f472b6] to-[#be185d]"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+
+                    {reportAnalytics.couriers.length > 0 && (
+                      <div className="mt-4 border-t border-[#fce4f1] pt-3">
+                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9d5b7f]">
+                          Shipping Couriers Used
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {reportAnalytics.couriers.map((c) => (
+                            <span
+                              key={c.name}
+                              className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] px-3 py-1.5 text-xs font-semibold text-[#6b274e]"
+                            >
+                              {c.name}: <strong>{c.count}</strong> (₱{c.total.toLocaleString()})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {reportAnalytics.cancelReasons.length > 0 && (
+                    <div className="panel border-rose-200/80 p-5">
+                      <h2 className="text-sm font-bold text-rose-700">
+                        Customer Cancellation Reasons Report
+                      </h2>
+                      <div className="mt-2.5 space-y-2">
+                        {reportAnalytics.cancelReasons.map((item) => (
+                          <div
+                            key={item.reason}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-rose-50/80 px-3 py-2 text-xs"
+                          >
+                            <span className="font-semibold text-rose-900">
+                              {item.reason}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-rose-200/80 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                              {item.count} order(s)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Detailed Sales Financial Report Ledger */}
+              <div className="panel overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fce4f1] px-5 py-4">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#4a1936]">
+                      Detailed Sales & Order Report Ledger
+                    </h2>
+                    <p className="text-[11px] text-[#9d5b7f]">
+                      Complete order audit log for the selected reporting period
                     </p>
                   </div>
-                ))}
+                  <span className="text-xs font-bold text-[#be185d]">
+                    {reportOrders.length} record(s)
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
+                      <tr>
+                        <th className="table-cell">Order & Tracking</th>
+                        <th className="table-cell">Date</th>
+                        <th className="table-cell">Customer</th>
+                        <th className="table-cell">Items</th>
+                        <th className="table-cell">Payment</th>
+                        <th className="table-cell">Status</th>
+                        <th className="table-cell text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#fdf0f7]">
+                      {reportOrders.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="py-8 text-center text-[#9d5b7f]"
+                          >
+                            No orders found for this period.
+                          </td>
+                        </tr>
+                      ) : (
+                        reportOrders.map((o) => (
+                          <tr key={o.id} className="hover:bg-[#fff8fc]">
+                            <td className="table-cell">
+                              <div className="font-bold text-[#4a1936]">
+                                {o.order_number}
+                              </div>
+                              {o.tracking_number && (
+                                <div className="text-[10px] font-semibold text-[#be185d]">
+                                  {o.shipping_method} · {o.tracking_number}
+                                </div>
+                              )}
+                            </td>
+                            <td className="table-cell text-[#9d5b7f]">
+                              {new Date(o.placed_at).toLocaleDateString()}
+                            </td>
+                            <td className="table-cell font-semibold text-[#4a1936]">
+                              {o.customer_name}
+                            </td>
+                            <td className="table-cell">
+                              {o.items.reduce((s, i) => s + i.quantity, 0)} pcs
+                            </td>
+                            <td className="table-cell">
+                              <div>{o.payment_method}</div>
+                              <div className="text-[10px] text-[#9d5b7f]">
+                                {o.payment_status}
+                              </div>
+                            </td>
+                            <td className="table-cell">
+                              <span className={orderBadgeClass(o.order_status)}>
+                                {o.order_status}
+                              </span>
+                            </td>
+                            <td className="table-cell text-right font-bold text-[#4a1936]">
+                              ₱{o.total.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    {reportOrders.length > 0 && (
+                      <tfoot className="border-t-2 border-[#f5bfd8] bg-[#fff5fa] font-bold text-[#4a1936]">
+                        <tr>
+                          <td colSpan={6} className="table-cell text-right">
+                            Net Active Revenue (excl. Cancelled):
+                          </td>
+                          <td className="table-cell text-right text-sm text-[#be185d]">
+                            ₱{reportAnalytics.netRevenue.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
               </div>
             </div>
           )}

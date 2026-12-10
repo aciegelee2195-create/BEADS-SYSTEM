@@ -1664,7 +1664,7 @@ footer small {
 }
 
 @media print {
-  body * {
+  body:has(.receipt-modal) * {
     visibility: hidden;
   }
 
@@ -1690,8 +1690,14 @@ footer small {
     padding: 24px;
   }
 
+  .admin-portal .brand-sidebar,
+  .admin-portal header,
   .no-print {
     display: none !important;
+  }
+
+  .admin-portal > div {
+    padding-left: 0 !important;
   }
 }
 
