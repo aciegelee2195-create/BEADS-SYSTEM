@@ -256,6 +256,7 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
   try {
     const {
       name,
+      email,
       phone,
       street,
       barangay,
@@ -265,11 +266,57 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
       landmark,
       id_type,
       id_number,
+      avatarDataUrl,
+      avatarFileName,
+      currentPassword,
+      newPassword,
     } = req.body || {}
+
+    const extra = {}
+
+    // Email change (must stay unique)
+    if (email !== undefined) {
+      const nextEmail = String(email).trim().toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+        return res.status(400).json({ error: "Please enter a valid email address." })
+      }
+      if (nextEmail !== req.user.email) {
+        const { data: taken } = await supabase
+          .from("users")
+          .select("id")
+          .eq("email", nextEmail)
+          .maybeSingle()
+        if (taken) {
+          return res.status(409).json({ error: "That email is already used by another account." })
+        }
+        extra.email = nextEmail
+      }
+    }
+
+    // Password change (requires current password)
+    if (newPassword) {
+      if (!currentPassword || !verifyPassword(currentPassword, req.user.password_hash)) {
+        return res.status(400).json({ error: "Current password is incorrect." })
+      }
+      if (String(newPassword).length < 6) {
+        return res.status(400).json({ error: "New password must be at least 6 characters." })
+      }
+      extra.password_hash = hashPassword(String(newPassword))
+    }
+
+    // Profile photo upload to Supabase Storage bucket
+    if (avatarDataUrl && String(avatarDataUrl).startsWith("data:image/")) {
+      extra.avatar = await uploadDataUrlToProductBucket(
+        avatarDataUrl,
+        avatarFileName || `avatar-${req.user.id}`,
+        "avatars",
+      )
+    }
 
     const { data: updated, error } = await supabase
       .from("users")
       .update({
+        ...extra,
         name: name?.trim() || req.user.name,
         phone: phone?.trim() ?? req.user.phone,
         street: street?.trim() ?? req.user.street,

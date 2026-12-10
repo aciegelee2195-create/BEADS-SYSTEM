@@ -144,6 +144,59 @@ export function AdminPortal({
   // Settings profile
   const [profileName, setProfileName] = useState(user.name)
   const [profilePhone, setProfilePhone] = useState(user.phone)
+  const [profileEmail, setProfileEmail] = useState(user.email)
+  const [settingsTab, setSettingsTab] = useState<
+    "Profile" | "System Settings" | "Notifications"
+  >("Profile")
+  const [avatarPreview, setAvatarPreview] = useState(
+    user.avatar || "/assets/angel-lou-castro.png",
+  )
+  const [avatarDataUrl, setAvatarDataUrl] = useState("")
+  const [avatarFileName, setAvatarFileName] = useState("")
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [settingsError, setSettingsError] = useState("")
+  const [systemSettings, setSystemSettings] = useState(() => {
+    const defaults = {
+      storeName: "MiniLikha Handmade Beadwork",
+      supportEmail: "support@minilikha.com",
+      currency: "PHP (₱)",
+      defaultShipping: "SPX Express",
+      freeShippingThreshold: 1000,
+      lowStockThreshold: 10,
+    }
+    try {
+      return {
+        ...defaults,
+        ...JSON.parse(localStorage.getItem("minilikha_system_settings") || "{}"),
+      }
+    } catch {
+      return defaults
+    }
+  })
+  const [notificationSettings, setNotificationSettings] = useState(() => {
+    const defaults = {
+      newOrders: true,
+      paymentVerification: true,
+      orderCancellations: true,
+      lowStock: true,
+      newCustomers: false,
+      weeklyReport: false,
+    }
+    try {
+      return {
+        ...defaults,
+        ...JSON.parse(
+          localStorage.getItem("minilikha_notification_settings") || "{}",
+        ),
+      }
+    } catch {
+      return defaults
+    }
+  })
 
   const flash = (msg: string) => {
     setNotice(msg)
@@ -232,6 +285,84 @@ export function AdminPortal({
       setProductImageFileName(file.name)
     }
     reader.readAsDataURL(file)
+  }
+
+  const handleAvatarChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!/^image\/(png|jpe?g)$/i.test(file.type)) {
+      setSettingsError("Profile photo must be a JPG or PNG image.")
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setSettingsError("Profile photo must be 2MB or smaller.")
+      return
+    }
+    setSettingsError("")
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "")
+      setAvatarDataUrl(dataUrl)
+      setAvatarPreview(dataUrl)
+      setAvatarFileName(file.name)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleSaveSettings = async () => {
+    setSettingsError("")
+    if (newPassword || confirmPassword) {
+      if (!currentPassword) {
+        setSettingsError("Enter your current password to set a new one.")
+        setSettingsTab("Profile")
+        return
+      }
+      if (newPassword.length < 6) {
+        setSettingsError("New password must be at least 6 characters.")
+        setSettingsTab("Profile")
+        return
+      }
+      if (newPassword !== confirmPassword) {
+        setSettingsError("New password and confirmation do not match.")
+        setSettingsTab("Profile")
+        return
+      }
+    }
+
+    setSavingSettings(true)
+    try {
+      const res = await api.updateProfile({
+        name: profileName,
+        email: profileEmail,
+        phone: profilePhone,
+        avatarDataUrl: avatarDataUrl || undefined,
+        avatarFileName: avatarFileName || undefined,
+        currentPassword: newPassword ? currentPassword : undefined,
+        newPassword: newPassword || undefined,
+      })
+      onUserUpdate(res.user)
+      setAvatarPreview(res.user.avatar || avatarPreview)
+      setAvatarDataUrl("")
+      setAvatarFileName("")
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirmPassword("")
+      localStorage.setItem(
+        "minilikha_system_settings",
+        JSON.stringify(systemSettings),
+      )
+      localStorage.setItem(
+        "minilikha_notification_settings",
+        JSON.stringify(notificationSettings),
+      )
+      flash("Settings configuration saved")
+    } catch (err) {
+      setSettingsError(
+        err instanceof Error ? err.message : "Failed to save settings.",
+      )
+    } finally {
+      setSavingSettings(false)
+    }
   }
 
   const handleSaveProduct = async (event: FormEvent<HTMLFormElement>) => {
@@ -1194,43 +1325,337 @@ export function AdminPortal({
           )}
 
           {active === "Settings" && (
-            <div className="panel max-w-xl p-6">
-              <h1 className="text-xl font-bold text-[#4a1936]">
-                Admin Profile Settings
-              </h1>
-              <form
-                className="mt-4 space-y-4"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const res = await api.updateProfile({
-                    name: profileName,
-                    phone: profilePhone,
-                  })
-                  onUserUpdate(res.user)
-                  flash("Admin profile saved")
-                }}
-              >
-                <label className="form-label">
-                  Full Name
-                  <input
-                    className="form-input"
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    required
-                  />
-                </label>
-                <label className="form-label">
-                  Contact Phone
-                  <input
-                    className="form-input"
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                  />
-                </label>
-                <button type="submit" className="primary-button">
-                  Save Changes
+            <div className="mx-auto max-w-4xl space-y-6">
+              {/* Portal Control Hero */}
+              <div className="relative overflow-hidden rounded-3xl border border-white/40 bg-gradient-to-br from-[#be185d] via-[#db2777] to-[#f472b6] p-6 text-white shadow-[0_18px_44px_rgba(190,24,93,0.28)] sm:p-8">
+                <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-white/15 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-20 left-1/3 size-48 rounded-full bg-white/10 blur-2xl" />
+                <p className="relative text-[11px] font-bold uppercase tracking-[0.22em] text-white/85">
+                  Portal Control
+                </p>
+                <h1 className="relative mt-1 text-3xl font-bold">Settings</h1>
+                <p className="relative mt-1 text-sm text-white/85">
+                  Manage your identity, platform defaults, and alerts.
+                </p>
+                <div className="relative mt-6 flex flex-wrap gap-2">
+                  {(
+                    ["Profile", "System Settings", "Notifications"] as const
+                  ).map((tab, idx) => {
+                    const isActive = settingsTab === tab
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setSettingsTab(tab)}
+                        className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                          isActive
+                            ? "bg-white text-[#be185d] shadow-md"
+                            : "text-white/90 hover:bg-white/15"
+                        }`}
+                      >
+                        <span className={isActive ? "text-[#f472b6]" : "text-white/70"}>
+                          0{idx + 1}
+                        </span>{" "}
+                        {tab}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {settingsError && (
+                <p className="mx-auto max-w-2xl rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-2.5 text-xs font-semibold text-rose-600">
+                  {settingsError}
+                </p>
+              )}
+
+              {settingsTab === "Profile" && (
+                <div className="panel mx-auto max-w-2xl space-y-5 p-6 sm:p-7">
+                  <h2 className="text-base font-bold text-[#4a1936]">
+                    Personal Information
+                  </h2>
+
+                  <div className="flex items-center gap-5">
+                    <img
+                      src={avatarPreview}
+                      alt="Profile"
+                      className="size-20 rounded-full border-4 border-white object-cover shadow-md shadow-pink-500/20"
+                      onError={(e) => {
+                        e.currentTarget.src = "/assets/angel-lou-castro.png"
+                      }}
+                    />
+                    <div>
+                      <label className="primary-button cursor-pointer">
+                        Upload New Photo
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          onChange={handleAvatarChange}
+                          className="hidden"
+                        />
+                      </label>
+                      <p className="mt-1.5 text-[11px] text-[#9d5b7f]">
+                        {avatarFileName
+                          ? `Selected: ${avatarFileName}`
+                          : "JPG or PNG. Max size 2MB."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="form-label">
+                    Full Name
+                    <input
+                      className="form-input h-11"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="form-label">
+                    Email Address
+                    <input
+                      type="email"
+                      className="form-input h-11"
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="form-label">
+                    Phone Number
+                    <input
+                      className="form-input h-11"
+                      value={profilePhone}
+                      onChange={(e) => setProfilePhone(e.target.value)}
+                      placeholder="+63 917 123 4567"
+                    />
+                  </label>
+
+                  <div className="space-y-4 border-t border-[#fce4f1] pt-5">
+                    <h2 className="text-base font-bold text-[#4a1936]">
+                      Change Password
+                    </h2>
+                    <div>
+                      <label className="form-label">
+                        Current Password
+                        <input
+                          type={showCurrentPassword ? "text" : "password"}
+                          className="form-input h-11"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          placeholder="Enter current password"
+                          autoComplete="current-password"
+                        />
+                      </label>
+                      <label className="mt-2 flex items-center gap-2 text-[11px] font-semibold text-[#9d5b7f]">
+                        <input
+                          type="checkbox"
+                          checked={showCurrentPassword}
+                          onChange={(e) =>
+                            setShowCurrentPassword(e.target.checked)
+                          }
+                          className="accent-[#ec4899]"
+                        />
+                        Show current password
+                      </label>
+                    </div>
+                    <label className="form-label">
+                      Make New Password
+                      <input
+                        type="password"
+                        className="form-input h-11"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Enter new password"
+                        autoComplete="new-password"
+                      />
+                    </label>
+                    <label className="form-label">
+                      Confirm New Password
+                      <input
+                        type="password"
+                        className="form-input h-11"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Confirm new password"
+                        autoComplete="new-password"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {settingsTab === "System Settings" && (
+                <div className="panel mx-auto max-w-2xl space-y-5 p-6 sm:p-7">
+                  <h2 className="text-base font-bold text-[#4a1936]">
+                    Platform Defaults
+                  </h2>
+                  <label className="form-label">
+                    Store Name
+                    <input
+                      className="form-input h-11"
+                      value={systemSettings.storeName}
+                      onChange={(e) =>
+                        setSystemSettings((s: typeof systemSettings) => ({
+                          ...s,
+                          storeName: e.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="form-label">
+                    Support Email
+                    <input
+                      type="email"
+                      className="form-input h-11"
+                      value={systemSettings.supportEmail}
+                      onChange={(e) =>
+                        setSystemSettings((s: typeof systemSettings) => ({
+                          ...s,
+                          supportEmail: e.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="form-label">
+                      Currency
+                      <select
+                        className="form-input h-11"
+                        value={systemSettings.currency}
+                        onChange={(e) =>
+                          setSystemSettings((s: typeof systemSettings) => ({
+                            ...s,
+                            currency: e.target.value,
+                          }))
+                        }
+                      >
+                        <option>PHP (₱)</option>
+                        <option>USD ($)</option>
+                      </select>
+                    </label>
+                    <label className="form-label">
+                      Default Courier
+                      <select
+                        className="form-input h-11"
+                        value={systemSettings.defaultShipping}
+                        onChange={(e) =>
+                          setSystemSettings((s: typeof systemSettings) => ({
+                            ...s,
+                            defaultShipping: e.target.value,
+                          }))
+                        }
+                      >
+                        <option>SPX Express</option>
+                        <option>J&amp;T Express</option>
+                        <option>LBC Express</option>
+                        <option>Store pickup</option>
+                      </select>
+                    </label>
+                    <label className="form-label">
+                      Free Shipping Threshold (₱)
+                      <input
+                        type="number"
+                        min="0"
+                        className="form-input h-11"
+                        value={systemSettings.freeShippingThreshold}
+                        onChange={(e) =>
+                          setSystemSettings((s: typeof systemSettings) => ({
+                            ...s,
+                            freeShippingThreshold: Number(e.target.value),
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="form-label">
+                      Low Stock Alert Level
+                      <input
+                        type="number"
+                        min="1"
+                        className="form-input h-11"
+                        value={systemSettings.lowStockThreshold}
+                        onChange={(e) =>
+                          setSystemSettings((s: typeof systemSettings) => ({
+                            ...s,
+                            lowStockThreshold: Number(e.target.value),
+                          }))
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {settingsTab === "Notifications" && (
+                <div className="panel mx-auto max-w-2xl p-6 sm:p-7">
+                  <h2 className="text-base font-bold text-[#4a1936]">
+                    Alert Preferences
+                  </h2>
+                  <div className="mt-4 divide-y divide-[#fce4f1]">
+                    {(
+                      [
+                        ["newOrders", "New customer orders", "Alert when a customer places an order."],
+                        ["paymentVerification", "Payment verification", "Bank / GCash receipts waiting for review."],
+                        ["orderCancellations", "Order cancellations", "When a customer cancels with a reason."],
+                        ["lowStock", "Low stock alerts", "Products at or below reorder level."],
+                        ["newCustomers", "New customer sign-ups", "When a new customer creates an account."],
+                        ["weeklyReport", "Weekly sales report", "Summary of sales every Monday."],
+                      ] as const
+                    ).map(([key, title, desc]) => {
+                      const on = Boolean(
+                        notificationSettings[key as keyof typeof notificationSettings],
+                      )
+                      return (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between gap-4 py-3.5"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-[#4a1936]">
+                              {title}
+                            </p>
+                            <p className="text-[11px] text-[#9d5b7f]">{desc}</p>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={on}
+                            aria-label={title}
+                            onClick={() =>
+                              setNotificationSettings(
+                                (s: typeof notificationSettings) => ({
+                                  ...s,
+                                  [key]: !on,
+                                }),
+                              )
+                            }
+                            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                              on ? "bg-[#ec4899]" : "bg-[#f5bfd8]/70"
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${
+                                on ? "left-[22px]" : "left-0.5"
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={handleSaveSettings}
+                  className="primary-button h-12 px-7 text-sm disabled:opacity-60"
+                >
+                  {savingSettings ? "Saving..." : "Save Settings Configuration"}
                 </button>
-              </form>
+              </div>
             </div>
           )}
         </main>

@@ -146,6 +146,7 @@ export async function uploadBufferToProductBucket(
 export async function uploadDataUrlToProductBucket(
   dataUrl,
   originalFileName = "product",
+  folder = "catalog",
 ) {
   const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(
     String(dataUrl || "").trim(),
@@ -169,6 +170,6 @@ export async function uploadDataUrlToProductBucket(
       .replace(/^-+|-+$/g, "")
       .slice(0, 40) || "product"
 
-  const objectPath = `catalog/${Date.now()}-${baseSlug}.${ext}`
+  const objectPath = `${folder}/${Date.now()}-${baseSlug}.${ext}`
   return uploadBufferToProductBucket(buffer, objectPath, mimeType)
 }

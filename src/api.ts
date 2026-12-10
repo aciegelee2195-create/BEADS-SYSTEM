@@ -122,7 +122,14 @@ export const api = {
 
   me: () => request<{ user: User }>("/api/auth/me"),
 
-  updateProfile: (payload: Partial<User>) =>
+  updateProfile: (
+    payload: Partial<User> & {
+      avatarDataUrl?: string
+      avatarFileName?: string
+      currentPassword?: string
+      newPassword?: string
+    },
+  ) =>
     request<{ user: User }>("/api/auth/profile", {
       method: "PUT",
       body: JSON.stringify(payload),
