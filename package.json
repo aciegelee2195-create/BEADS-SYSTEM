@@ -9,6 +9,7 @@
     "dev:server": "node --watch server/index.js",
     "sync:bucket": "node scripts/upload-products-to-bucket.js",
     "build": "vite build",
+    "start": "node server/index.js",
     "preview": "vite preview",
     "format": "oxfmt"
   },

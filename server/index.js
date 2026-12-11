@@ -1,4 +1,6 @@
 import "dotenv/config"
+import fs from "node:fs"
+import path from "node:path"
 import express from "express"
 import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
@@ -1331,6 +1333,37 @@ async function backfillMissingTrackingNumbers() {
 
 backfillMissingTrackingNumbers()
 
-app.listen(PORT, () => {
+// Serve built Vite frontend (dist/) in production (e.g., Render Web Service)
+const distDir = path.resolve(import.meta.dirname, "../dist")
+const distIndex = path.join(distDir, "index.html")
+if (fs.existsSync(distIndex)) {
+  // If host (e.g. Render) cloned Git LFS pointers (< 300 bytes) instead of binary images, redirect to Supabase bucket
+  app.use("/assets", (req, res, next) => {
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(req.path)) return next()
+    const candidate = path.join(distDir, "assets", req.path)
+    try {
+      const stat = fs.statSync(candidate)
+      if (stat.isFile() && stat.size < 300) {
+        const cleanRel = req.path.replace(/^\/+/, "")
+        const bucketPath = cleanRel.startsWith("products/")
+          ? path.posix.basename(cleanRel)
+          : `brand/${path.posix.basename(cleanRel)}`
+        return res.redirect(302, getProductBucketPublicUrl(bucketPath))
+      }
+    } catch {
+      // fall through
+    }
+    next()
+  })
+  app.use(express.static(distDir))
+  app.use((req, res, next) => {
+    if (req.method === "GET" && !req.path.startsWith("/api")) {
+      return res.sendFile(distIndex)
+    }
+    next()
+  })
+}
+
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`MiniLikha API server (Supabase) listening on http://localhost:${PORT}`)
 })

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: minilikha-beads-system
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: SUPABASE_URL
+        value: https://crjvqnoqnukmmvsjftdv.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: MINILIKHA_SECRET
+        generateValue: true
