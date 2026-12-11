@@ -1019,14 +1019,6 @@ export function AdminPortal({
             })}
           </nav>
         </div>
-
-        <div className="rounded-2xl bg-white/10 p-3.5 text-xs">
-          <p className="font-bold text-white">Synced Storefront</p>
-          <p className="mt-1 text-[11px] leading-4 text-white/80">
-            Customer orders & receipts flow here automatically for admin
-            verification.
-          </p>
-        </div>
       </aside>
 
       {/* Main Content */}
