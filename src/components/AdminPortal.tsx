@@ -26,7 +26,7 @@ const navItems = [
   { name: "Transaction History", icon: "716d5.svg" },
   { name: "Inventory", icon: "06c17.svg" },
   { name: "Reports", icon: "b5d1e.svg" },
-  { name: "Users", icon: "80030.svg" },
+  { name: "Staff", icon: "80030.svg" },
   { name: "Settings", icon: "bfdd1.svg" },
 ] as const
 
@@ -2379,21 +2379,21 @@ export function AdminPortal({
             </div>
           )}
 
-          {active === "Users" && (
+          {active === "Staff" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                    Team & Account Access
+                    Admin & Studio Staff (`staff` table)
                   </p>
-                  <h1 className="text-2xl font-bold text-[#4a1936]">Users</h1>
+                  <h1 className="text-2xl font-bold text-[#4a1936]">Staff</h1>
                 </div>
                 <button
                   type="button"
                   className="primary-button"
                   onClick={() => setInviteOpen(true)}
                 >
-                  + Add Team Member
+                  + Add Staff Member
                 </button>
               </div>
               <div className="panel overflow-hidden">

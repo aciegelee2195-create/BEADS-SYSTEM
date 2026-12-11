@@ -10,7 +10,7 @@ if (!isSupabaseConfigured || !supabase) {
 }
 
 async function seed() {
-  const users = [
+  const staffAccounts = [
     {
       name: "Angel Lou Castro",
       email: "angel.lou.castro@minilikha.com",
@@ -26,6 +26,9 @@ async function seed() {
       avatar: "/assets/angel-lou-castro.png",
       status: "Active",
     },
+  ]
+
+  const customerAccounts = [
     {
       name: "Amelia Reyes",
       email: "amelia@minilikha.com",
@@ -62,10 +65,15 @@ async function seed() {
     },
   ]
 
-  const { error: userErr } = await supabase
-    .from("users")
-    .upsert(users, { onConflict: "email" })
-  if (userErr) throw userErr
+  const { error: staffErr } = await supabase
+    .from("staff")
+    .upsert(staffAccounts, { onConflict: "email" })
+  if (staffErr) throw staffErr
+
+  const { error: custErr } = await supabase
+    .from("customers")
+    .upsert(customerAccounts, { onConflict: "email" })
+  if (custErr) throw custErr
 
   const bucketBase = `${String(process.env.SUPABASE_URL).replace(/\/$/, "")}/storage/v1/object/public/product-images`
 

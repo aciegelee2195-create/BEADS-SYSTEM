@@ -139,6 +139,54 @@ function sanitizeUser(row) {
   return safe
 }
 
+// Auto-detects when `customers` and `staff` tables have replaced `users`
+let splitAccountTablesReady = false
+
+async function isSplitAccountsReady() {
+  if (splitAccountTablesReady) return true
+  const { error } = await supabase.from("customers").select("email").limit(1)
+  if (!error) {
+    splitAccountTablesReady = true
+    return true
+  }
+  return false
+}
+
+async function findAccountByEmail(normalizedEmail) {
+  if (await isSplitAccountsReady()) {
+    const { data: staffRow } = await supabase
+      .from("staff")
+      .select("*")
+      .eq("email", normalizedEmail)
+      .maybeSingle()
+    if (staffRow) {
+      return {
+        user: { ...staffRow, role: staffRow.role || "staff" },
+        table: "staff",
+      }
+    }
+    const { data: custRow } = await supabase
+      .from("customers")
+      .select("*")
+      .eq("email", normalizedEmail)
+      .maybeSingle()
+    if (custRow) {
+      return {
+        user: { ...custRow, role: "customer" },
+        table: "customers",
+      }
+    }
+    return { user: null, table: null }
+  }
+
+  const { data: user } = await supabase
+    .from("users")
+    .select("*")
+    .eq("email", normalizedEmail)
+    .maybeSingle()
+  return { user: user || null, table: "users" }
+}
+
 function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
   const active = cartSummary.get(Number(p.id))
   return {
@@ -196,15 +244,31 @@ async function requireAuth(req, res, next) {
   if (!payload) {
     return res.status(401).json({ error: "Please sign in to continue." })
   }
+
+  const splitReady = await isSplitAccountsReady()
+  const targetTable = splitReady
+    ? payload.table === "staff" || payload.table === "customers"
+      ? payload.table
+      : payload.role === "customer"
+        ? "customers"
+        : "staff"
+    : "users"
+
   const { data: user, error } = await supabase
-    .from("users")
+    .from(targetTable)
     .select("*")
     .eq("id", payload.userId)
     .maybeSingle()
+
   if (error || !user || user.status !== "Active") {
     return res.status(401).json({ error: "Account not found or inactive." })
   }
-  req.user = user
+
+  req.user = {
+    ...user,
+    role: user.role || (targetTable === "customers" ? "customer" : "staff"),
+  }
+  req.accountTable = targetTable
   next()
 }
 
@@ -332,19 +396,16 @@ app.post("/api/auth/register", async (req, res) => {
       })
     }
     const normalizedEmail = email.trim().toLowerCase()
-    const { data: existing } = await supabase
-      .from("users")
-      .select("id")
-      .eq("email", normalizedEmail)
-      .maybeSingle()
+    const { user: existing } = await findAccountByEmail(normalizedEmail)
     if (existing) {
       return res
         .status(409)
         .json({ error: "An account with this email already exists." })
     }
 
+    const targetTable = (await isSplitAccountsReady()) ? "customers" : "users"
     const { data: user, error } = await supabase
-      .from("users")
+      .from(targetTable)
       .insert({
         name: name.trim(),
         email: normalizedEmail,
@@ -366,8 +427,12 @@ app.post("/api/auth/register", async (req, res) => {
       .single()
 
     if (error) throw error
-    const token = signToken({ userId: user.id, role: user.role })
-    res.status(201).json({ token, user: sanitizeUser(user) })
+    const token = signToken({
+      userId: user.id,
+      role: "customer",
+      table: targetTable,
+    })
+    res.status(201).json({ token, user: sanitizeUser({ ...user, role: "customer" }) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Registration failed." })
   }
@@ -380,19 +445,15 @@ app.post("/api/auth/login", async (req, res) => {
     if (!email?.trim() || !password) {
       return res.status(400).json({ error: "Email and password are required." })
     }
-    const { data: user, error } = await supabase
-      .from("users")
-      .select("*")
-      .eq("email", email.trim().toLowerCase())
-      .maybeSingle()
+    const { user, table } = await findAccountByEmail(email.trim().toLowerCase())
 
-    if (error || !user || !verifyPassword(password, user.password_hash)) {
+    if (!user || !verifyPassword(password, user.password_hash)) {
       return res.status(401).json({ error: "Invalid email or password." })
     }
     if (user.status !== "Active") {
       return res.status(403).json({ error: "This account is currently inactive." })
     }
-    const token = signToken({ userId: user.id, role: user.role })
+    const token = signToken({ userId: user.id, role: user.role, table })
     res.json({ token, user: sanitizeUser(user) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Login failed." })
@@ -434,11 +495,7 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
         return res.status(400).json({ error: "Please enter a valid email address." })
       }
       if (nextEmail !== req.user.email) {
-        const { data: taken } = await supabase
-          .from("users")
-          .select("id")
-          .eq("email", nextEmail)
-          .maybeSingle()
+        const { user: taken } = await findAccountByEmail(nextEmail)
         if (taken) {
           return res.status(409).json({ error: "That email is already used by another account." })
         }
@@ -466,21 +523,26 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
       )
     }
 
+    const targetTable = req.accountTable || "users"
+    const updatePayload = {
+      ...extra,
+      name: name?.trim() || req.user.name,
+      phone: phone?.trim() ?? req.user.phone,
+      street: street?.trim() ?? req.user.street,
+      barangay: barangay?.trim() ?? req.user.barangay,
+      city: city?.trim() ?? req.user.city,
+      province: province?.trim() ?? req.user.province,
+      postal_code: postal_code?.trim() ?? req.user.postal_code,
+      landmark: landmark?.trim() ?? req.user.landmark,
+    }
+    if (targetTable !== "staff") {
+      updatePayload.id_type = id_type?.trim() ?? req.user.id_type
+      updatePayload.id_number = id_number?.trim() ?? req.user.id_number
+    }
+
     const { data: updated, error } = await supabase
-      .from("users")
-      .update({
-        ...extra,
-        name: name?.trim() || req.user.name,
-        phone: phone?.trim() ?? req.user.phone,
-        street: street?.trim() ?? req.user.street,
-        barangay: barangay?.trim() ?? req.user.barangay,
-        city: city?.trim() ?? req.user.city,
-        province: province?.trim() ?? req.user.province,
-        postal_code: postal_code?.trim() ?? req.user.postal_code,
-        landmark: landmark?.trim() ?? req.user.landmark,
-        id_type: id_type?.trim() ?? req.user.id_type,
-        id_number: id_number?.trim() ?? req.user.id_number,
-      })
+      .from(targetTable)
+      .update(updatePayload)
       .eq("id", req.user.id)
       .select("*")
       .single()
@@ -894,8 +956,10 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         postalCode = "",
         landmark = "",
       } = req.body.address_parts
+      const addrTable =
+        req.accountTable || ((await isSplitAccountsReady()) ? "customers" : "users")
       await supabase
-        .from("users")
+        .from(addrTable)
         .update({
           phone: customer_phone.trim(),
           street,
@@ -1163,6 +1227,14 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
 // Admin: Dashboard summary
 app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => {
   try {
+    const splitReady = await isSplitAccountsReady()
+    const customerCountQuery = splitReady
+      ? supabase.from("customers").select("*", { count: "exact", head: true })
+      : supabase
+          .from("users")
+          .select("*", { count: "exact", head: true })
+          .eq("role", "customer")
+
     const [{ data: orders }, { data: products }, { count: totalCustomers }] =
       await Promise.all([
         supabase
@@ -1170,10 +1242,7 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => 
           .select("*")
           .order("id", { ascending: false }),
         supabase.from("products").select("*").order("stock", { ascending: true }),
-        supabase
-          .from("users")
-          .select("*", { count: "exact", head: true })
-          .eq("role", "customer"),
+        customerCountQuery,
       ])
 
     const allOrders = orders || []
@@ -1217,18 +1286,28 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => 
   }
 })
 
-// Admin: Customers directory with real order aggregates
+// Admin: Customers directory (`customers` table) with real order aggregates
 app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => {
   try {
-    const [{ data: users, error: uErr }, { data: orders, error: oErr }] =
-      await Promise.all([
-        supabase
+    const splitReady = await isSplitAccountsReady()
+    const customersQuery = splitReady
+      ? supabase
+          .from("customers")
+          .select(
+            "id, name, email, phone, street, barangay, city, province, postal_code, landmark, id_type, id_number, status, created_at",
+          )
+          .order("id", { ascending: false })
+      : supabase
           .from("users")
           .select(
             "id, name, email, phone, street, barangay, city, province, postal_code, landmark, id_type, id_number, status, created_at",
           )
           .eq("role", "customer")
-          .order("id", { ascending: false }),
+          .order("id", { ascending: false })
+
+    const [{ data: users, error: uErr }, { data: orders, error: oErr }] =
+      await Promise.all([
+        customersQuery,
         supabase
           .from("orders")
           .select("user_id, total, order_status, placed_at"),
@@ -1269,42 +1348,48 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
   }
 })
 
-// Admin: Team / Users list
+// Admin: Staff & Admin list (`staff` table)
 app.get("/api/admin/users", requireAuth, requireAdmin, async (_req, res) => {
   try {
-    const { data, error } = await supabase
-      .from("users")
-      .select("id, name, email, role, status, avatar, created_at")
-      .order("id", { ascending: true })
+    const splitReady = await isSplitAccountsReady()
+    const query = splitReady
+      ? supabase
+          .from("staff")
+          .select("id, name, email, role, status, avatar, created_at")
+          .order("id", { ascending: true })
+      : supabase
+          .from("users")
+          .select("id, name, email, role, status, avatar, created_at")
+          .in("role", ["admin", "staff"])
+          .order("id", { ascending: true })
+
+    const { data, error } = await query
     if (error) throw error
     res.json({ users: data || [] })
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to load users." })
+    res.status(500).json({ error: err.message || "Failed to load staff." })
   }
 })
 
-// Admin: Invite / create user
+// Admin: Invite / create Staff member (`staff` table)
 app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { name, email, password = "minilikha", role = "staff" } = req.body || {}
+    const { name, email, password = "minilikha" } = req.body || {}
     if (!name?.trim() || !email?.trim()) {
       return res.status(400).json({ error: "Name and email are required." })
     }
     const normalizedEmail = email.trim().toLowerCase()
-    const { data: existing } = await supabase
-      .from("users")
-      .select("id")
-      .eq("email", normalizedEmail)
-      .maybeSingle()
+    const { user: existing } = await findAccountByEmail(normalizedEmail)
     if (existing) return res.status(409).json({ error: "Email already exists." })
 
+    const targetTable = (await isSplitAccountsReady()) ? "staff" : "users"
     const { data: created, error } = await supabase
-      .from("users")
+      .from(targetTable)
       .insert({
         name: name.trim(),
         email: normalizedEmail,
         password_hash: hashPassword(password),
-        role: role === "customer" ? "customer" : "staff",
+        role: "staff",
         avatar: "/assets/settings-avatar.jpg",
         status: "Active",
       })
@@ -1314,7 +1399,7 @@ app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
     if (error) throw error
     res.status(201).json({ user: created })
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to create user." })
+    res.status(500).json({ error: err.message || "Failed to create staff member." })
   }
 })
 
