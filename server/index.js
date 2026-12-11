@@ -1063,6 +1063,11 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .eq("id", orderId)
       .maybeSingle()
     if (!existing) return res.status(404).json({ error: "Order not found." })
+    if (existing.order_status === "Cancelled") {
+      return res.status(400).json({
+        error: "Cancelled transactions are locked and cannot be edited.",
+      })
+    }
 
     const { order_status, payment_status, tracking_number, admin_notes } =
       req.body || {}

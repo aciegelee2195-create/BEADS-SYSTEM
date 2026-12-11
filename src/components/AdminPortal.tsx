@@ -100,6 +100,7 @@ export function AdminPortal({
 
   // Order Receipt Inspection & Processing Modal
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [receiptReadOnly, setReceiptReadOnly] = useState(false)
   const [editOrderStatus, setEditOrderStatus] = useState<OrderStatus>("Pending")
   const [editPaymentStatus, setEditPaymentStatus] =
     useState<PaymentStatus>("Pending Verification")
@@ -327,8 +328,9 @@ export function AdminPortal({
     }
   }, [])
 
-  const openOrderReceipt = (order: Order) => {
+  const openOrderReceipt = (order: Order, readOnly = false) => {
     setSelectedOrder(order)
+    setReceiptReadOnly(readOnly || order.order_status === "Cancelled")
     setEditOrderStatus(order.order_status)
     setEditPaymentStatus(order.payment_status)
     setEditTracking(order.tracking_number || "")
@@ -1383,13 +1385,23 @@ export function AdminPortal({
                             {new Date(order.placed_at).toLocaleDateString()}
                           </td>
                           <td className="table-cell">
-                            <button
-                              type="button"
-                              onClick={() => openOrderReceipt(order)}
-                              className="rounded-lg bg-[#ec4899] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#be185d]"
-                            >
-                              Inspect & Process
-                            </button>
+                            {order.order_status === "Cancelled" ? (
+                              <button
+                                type="button"
+                                onClick={() => openOrderReceipt(order, true)}
+                                className="rounded-lg bg-[#fde7f3] px-3 py-1.5 text-[11px] font-bold text-[#be185d] hover:bg-[#fbcfe8]"
+                              >
+                                View Receipt
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openOrderReceipt(order, false)}
+                                className="rounded-lg bg-[#ec4899] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#be185d]"
+                              >
+                                Inspect & Process
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1508,7 +1520,7 @@ export function AdminPortal({
                           </div>
                           <button
                             type="button"
-                            onClick={() => openOrderReceipt(tx.order)}
+                            onClick={() => openOrderReceipt(tx.order, true)}
                             className="rounded-lg bg-[#fde7f3] px-3 py-1.5 text-[11px] font-bold text-[#be185d] hover:bg-[#fbcfe8]"
                           >
                             View Receipt
@@ -2909,94 +2921,152 @@ export function AdminPortal({
               </div>
             </div>
 
-            {/* Admin Processing Controls */}
-            <div className="mt-5 space-y-4 rounded-xl border border-[#f5bfd8] bg-[#fff8fc] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#be185d]">
-                  Process Order & Payment
+            {/* Admin Processing Controls vs Read-Only Transaction Lock */}
+            {receiptReadOnly || selectedOrder.order_status === "Cancelled" ? (
+              <div className="mt-5 space-y-3 rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#be185d]">
+                    🔒 Read-Only Transaction Record
+                  </span>
+                  <span className={orderBadgeClass(selectedOrder.order_status)}>
+                    {selectedOrder.order_status}
+                  </span>
+                </div>
+                <p className="text-[#9d5b7f]">
+                  {selectedOrder.order_status === "Cancelled"
+                    ? "Cancelled transactions are permanently locked and cannot be edited by Admin."
+                    : "Transactions opened from Transaction History are read-only audit records."}
                 </p>
-                {selectedOrder.payment_status !== "Paid" && (
+                <div className="grid gap-2 border-t border-[#fce4f1] pt-3 sm:grid-cols-3">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#9d5b7f]">
+                      Order Status
+                    </span>
+                    <strong className="text-[#4a1936]">
+                      {selectedOrder.order_status}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#9d5b7f]">
+                      Payment Status
+                    </span>
+                    <strong className="text-[#4a1936]">
+                      {selectedOrder.payment_status}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#9d5b7f]">
+                      Tracking Number
+                    </span>
+                    <strong className="text-[#4a1936]">
+                      {selectedOrder.tracking_number || "—"}
+                    </strong>
+                  </div>
+                </div>
+                {selectedOrder.admin_notes && (
+                  <p className="border-t border-[#fce4f1] pt-2 text-[#6b274e]">
+                    <strong>Admin Notes:</strong> {selectedOrder.admin_notes}
+                  </p>
+                )}
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(null)}
+                    className="rounded-xl border border-[#f5bfd8] bg-white px-4 py-2 text-xs font-bold text-[#be185d] hover:bg-[#fde7f3]"
+                  >
+                    Close Receipt
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-4 rounded-xl border border-[#f5bfd8] bg-[#fff8fc] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#be185d]">
+                    Process Order & Payment
+                  </p>
+                  {selectedOrder.payment_status !== "Paid" && (
+                    <button
+                      type="button"
+                      disabled={savingOrder}
+                      onClick={() =>
+                        handleSaveOrder(
+                          "Paid",
+                          selectedOrder.order_status === "Pending"
+                            ? "Processing"
+                            : selectedOrder.order_status,
+                        )
+                      }
+                      className="rounded-lg bg-[#41aa84] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#348d6c]"
+                    >
+                      Verify Payment & Mark Processing
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="form-label">
+                    Order Status
+                    <select
+                      className="form-input"
+                      value={editOrderStatus}
+                      onChange={(e) =>
+                        setEditOrderStatus(e.target.value as OrderStatus)
+                      }
+                    >
+                      {orderStatuses.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="form-label">
+                    Payment Status
+                    <select
+                      className="form-input"
+                      value={editPaymentStatus}
+                      onChange={(e) =>
+                        setEditPaymentStatus(e.target.value as PaymentStatus)
+                      }
+                    >
+                      {paymentStatuses.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="form-label">
+                    Courier Tracking Number
+                    <input
+                      className="form-input"
+                      value={editTracking}
+                      onChange={(e) => setEditTracking(e.target.value)}
+                      placeholder="e.g. JT-88291044PH"
+                    />
+                  </label>
+                  <label className="form-label">
+                    Admin Notes
+                    <input
+                      className="form-input"
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Verified BDO transfer..."
+                    />
+                  </label>
+                </div>
+
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     disabled={savingOrder}
-                    onClick={() =>
-                      handleSaveOrder(
-                        "Paid",
-                        selectedOrder.order_status === "Pending"
-                          ? "Processing"
-                          : selectedOrder.order_status,
-                      )
-                    }
-                    className="rounded-lg bg-[#41aa84] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#348d6c]"
+                    onClick={() => handleSaveOrder()}
+                    className="primary-button"
                   >
-                    Verify Payment & Mark Processing
+                    {savingOrder ? "Saving..." : "Save & Sync to Customer"}
                   </button>
-                )}
+                </div>
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="form-label">
-                  Order Status
-                  <select
-                    className="form-input"
-                    value={editOrderStatus}
-                    onChange={(e) =>
-                      setEditOrderStatus(e.target.value as OrderStatus)
-                    }
-                  >
-                    {orderStatuses.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-label">
-                  Payment Status
-                  <select
-                    className="form-input"
-                    value={editPaymentStatus}
-                    onChange={(e) =>
-                      setEditPaymentStatus(e.target.value as PaymentStatus)
-                    }
-                  >
-                    {paymentStatuses.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="form-label">
-                  Courier Tracking Number
-                  <input
-                    className="form-input"
-                    value={editTracking}
-                    onChange={(e) => setEditTracking(e.target.value)}
-                    placeholder="e.g. JT-88291044PH"
-                  />
-                </label>
-                <label className="form-label">
-                  Admin Notes
-                  <input
-                    className="form-input"
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="Verified BDO transfer..."
-                  />
-                </label>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={savingOrder}
-                  onClick={() => handleSaveOrder()}
-                  className="primary-button"
-                >
-                  {savingOrder ? "Saving..." : "Save & Sync to Customer"}
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       )}
