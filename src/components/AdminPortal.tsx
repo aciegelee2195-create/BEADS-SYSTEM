@@ -8,8 +8,8 @@ import {
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
 import {
+  CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
-  STUDIO_BRANCHES,
   type CustomerSummary,
   type DashboardData,
   type LiveStockEvent,
@@ -54,14 +54,14 @@ const paymentStatuses: PaymentStatus[] = [
 ]
 
 const rawMaterialCategories = [
-  "Woods",
-  "Plastic",
+  "Plastic & Acrylic",
   "Glass",
-  "Acrylic",
-  "Natural Organic",
+  "Wood",
+  "Natural & Organic",
   "Metal",
   "Recycled",
   "Cords & Wire",
+  "Paints & Sealers",
   "Studio Tools",
   "Packaging",
 ]
@@ -421,13 +421,7 @@ export function AdminPortal({
     }
   }, [])
 
-  const availableBranches = useMemo(() => {
-    const set = new Set<string>(STUDIO_BRANCHES)
-    for (const b of dashboard?.branches || []) set.add(b)
-    for (const p of products) if (p.org_name) set.add(p.org_name)
-    for (const m of materials) if (m.org_name) set.add(m.org_name)
-    return ["All", ...Array.from(set)]
-  }, [dashboard?.branches, products, materials])
+  const availableBranches = useMemo(() => ["All"], [])
 
   const openOrderReceipt = (order: Order, readOnly = false) => {
     setSelectedOrder(order)
@@ -576,8 +570,8 @@ export function AdminPortal({
     const payload = {
       name: String(form.get("name") || "").trim(),
       sku: String(form.get("sku") || "").trim(),
-      category: String(form.get("category") || "Charms"),
-      org_name: String(form.get("org_name") || STUDIO_BRANCHES[0]),
+      category: String(form.get("category") || "Bracelets"),
+      org_name: CANONICAL_ORG,
       price: Number(form.get("price") || 0),
       cost: Number(form.get("cost") || 0),
       stock: Number(form.get("stock") || 0),
@@ -607,7 +601,7 @@ export function AdminPortal({
         flash(`Updated ${payload.name} in Supabase`)
       } else {
         await api.createProduct(payload)
-        flash(`Added ${payload.name} to ${payload.org_name}`)
+        flash(`Added ${payload.name} to catalog`)
       }
       setProductModalOpen(false)
       setEditingProduct(null)
@@ -676,8 +670,8 @@ export function AdminPortal({
     const payload: Partial<RawMaterial> = {
       name: String(form.get("name") || "").trim(),
       sku: String(form.get("sku") || "").trim(),
-      category: String(form.get("category") || "Glass Beads"),
-      org_name: String(form.get("org_name") || STUDIO_BRANCHES[0]),
+      category: String(form.get("category") || "Glass"),
+      org_name: CANONICAL_ORG,
       supplier: String(form.get("supplier") || ""),
       stock: Number(form.get("stock") || 0),
       reorder: Math.max(10, Number(form.get("reorder") || 10)),
@@ -733,7 +727,7 @@ export function AdminPortal({
       payment_terms: String(
         form.get("payment_terms") || "GCash / Bank Transfer / COD",
       ).trim(),
-      org_name: String(form.get("org_name") || STUDIO_BRANCHES[0]),
+      org_name: CANONICAL_ORG,
       lead_time_days: Number(form.get("lead_time_days") || 3),
       status:
         form.get("status") === "On Hold"
@@ -771,40 +765,16 @@ export function AdminPortal({
     }
   }
 
-  // Branch-scoped datasets across pages
-  const branchOrders = useMemo(
-    () =>
-      selectedBranch === "All"
-        ? orders
-        : orders.filter((o) => o.org_name === selectedBranch),
-    [orders, selectedBranch],
-  )
+  const branchOrders = useMemo(() => orders, [orders])
 
   const branchProducts = useMemo(
-    () =>
-      selectedBranch === "All"
-        ? products.filter((p) => p.status !== "Draft")
-        : products.filter(
-            (p) => p.status !== "Draft" && p.org_name === selectedBranch,
-          ),
-    [products, selectedBranch],
+    () => products.filter((p) => p.status !== "Draft"),
+    [products],
   )
 
-  const branchMaterials = useMemo(
-    () =>
-      selectedBranch === "All"
-        ? materials
-        : materials.filter((m) => m.org_name === selectedBranch),
-    [materials, selectedBranch],
-  )
+  const branchMaterials = useMemo(() => materials, [materials])
 
-  const branchSuppliers = useMemo(
-    () =>
-      selectedBranch === "All"
-        ? suppliers
-        : suppliers.filter((s) => s.org_name === selectedBranch),
-    [suppliers, selectedBranch],
-  )
+  const branchSuppliers = useMemo(() => suppliers, [suppliers])
 
   const filteredOrders = useMemo(() => {
     const q = salesQuery.trim().toLowerCase()
@@ -864,16 +834,14 @@ export function AdminPortal({
   const filteredCustomers = useMemo(() => {
     const q = customerQuery.trim().toLowerCase()
     return customers.filter((c) => {
-      const matchesBranch =
-        selectedBranch === "All" || c.primary_org === selectedBranch
-      const matchesQuery =
+      return (
         !q ||
         c.name.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q)
-      return matchesBranch && matchesQuery
+      )
     })
-  }, [customers, customerQuery, selectedBranch])
+  }, [customers, customerQuery])
 
   const filteredInventoryProducts = useMemo(() => {
     const q = inventoryQuery.trim().toLowerCase()
@@ -953,7 +921,7 @@ export function AdminPortal({
         id: `tx-placed-${o.id}`,
         badge: "SOLD",
         filterGroup: "sold",
-        title: `Order ${o.order_number} (${o.org_name}) by ${o.customer_name}: ${itemsText}`,
+        title: `Order ${o.order_number} by ${o.customer_name}: ${itemsText}`,
         detail: `${o.payment_method}${o.bank_name ? ` (${o.bank_name})` : ""} · ${o.shipping_method}${o.tracking_number ? ` · Trk ${o.tracking_number}` : ""} · 12% VAT ₱${o.vat_amount.toFixed(2)}`,
         amount: o.total,
         vat: o.vat_amount,
@@ -967,7 +935,7 @@ export function AdminPortal({
           badge: "RESTORED",
           filterGroup: "cancelled",
           title: `Order ${o.order_number} cancelled by ${o.customer_name} — stock restored${o.cancel_reason ? ` (${o.cancel_reason})` : ""}`,
-          detail: `${itemsText} returned to ${o.org_name} inventory`,
+          detail: `${itemsText} returned to studio inventory`,
           amount: o.total,
           vat: o.vat_amount,
           timestamp: o.updated_at || o.placed_at,
@@ -982,7 +950,7 @@ export function AdminPortal({
           badge: "COMPLETED",
           filterGroup: "completed",
           title: `Order ${o.order_number} (${o.customer_name}) marked ${o.order_status}`,
-          detail: `${o.org_name} · Payment: ${o.payment_status}${o.tracking_number ? ` · Tracking ${o.tracking_number}` : ""}`,
+          detail: `Payment: ${o.payment_status}${o.tracking_number ? ` · Tracking ${o.tracking_number}` : ""}`,
           amount: o.total,
           vat: o.vat_amount,
           timestamp: o.updated_at || o.placed_at,
@@ -1262,7 +1230,6 @@ export function AdminPortal({
       `minilikha-sales-vat-${reportRange}-${dateTag}.csv`,
       [
         "Order Number",
-        "Studio Branch",
         "Placed Date",
         "Year",
         "Customer Name",
@@ -1281,7 +1248,6 @@ export function AdminPortal({
       ],
       reportOrders.map((o) => [
         o.order_number,
-        o.org_name,
         o.placed_at,
         new Date(o.placed_at).getFullYear(),
         o.customer_name,
@@ -1308,9 +1274,8 @@ export function AdminPortal({
       [
         "SKU",
         "Product Name",
-        "Studio Branch",
         "Category",
-        "Base Clay/Bead Material",
+        "Base Bead Material",
         "Size / Dimensions",
         "Color / Design",
         "Linked Raw Material SKU",
@@ -1324,7 +1289,6 @@ export function AdminPortal({
       branchProducts.map((p) => [
         p.sku,
         p.name,
-        p.org_name,
         p.category,
         p.material_type,
         p.size_dimensions,
@@ -1348,7 +1312,6 @@ export function AdminPortal({
         "Material SKU",
         "Raw Material Name",
         "Material Category",
-        "Studio Branch",
         "Supplier Name",
         "Stock Quantity",
         "Unit",
@@ -1362,7 +1325,6 @@ export function AdminPortal({
         m.sku,
         m.name,
         m.category,
-        m.org_name,
         m.supplier,
         m.stock,
         m.unit,
@@ -1384,7 +1346,6 @@ export function AdminPortal({
         "Full Name",
         "Email",
         "Phone",
-        "Primary Studio Branch",
         "Address",
         "Orders Placed",
         "Total Lifetime Spent (PHP)",
@@ -1396,7 +1357,6 @@ export function AdminPortal({
         c.name,
         c.email,
         c.phone || "",
-        c.primary_org || STUDIO_BRANCHES[0],
         [c.street, c.barangay, c.city, c.province, c.postal_code]
           .filter(Boolean)
           .join(", "),
@@ -1417,7 +1377,6 @@ export function AdminPortal({
           "Finished Product",
           p.sku,
           p.name,
-          p.org_name,
           p.material_type,
           p.stock,
           "pcs",
@@ -1432,7 +1391,6 @@ export function AdminPortal({
         "Raw Material",
         m.sku,
         m.name,
-        m.org_name,
         m.supplier,
         m.stock,
         m.unit,
@@ -1449,7 +1407,6 @@ export function AdminPortal({
         "Inventory Type",
         "SKU",
         "Item Name",
-        "Studio Branch",
         "Material / Supplier",
         "Current Stock",
         "Unit",
@@ -1543,6 +1500,15 @@ export function AdminPortal({
             >
               ☰
             </button>
+            {active !== "Dashboard" && (
+              <button
+                type="button"
+                onClick={() => setActive("Dashboard")}
+                className="inline-flex items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/85 px-3 py-1 text-xs font-bold text-[#6b274e] transition hover:bg-white hover:text-[#be185d]"
+              >
+                ← Back
+              </button>
+            )}
             <p className="text-sm font-bold text-[#4a1936]">{active}</p>
             <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-[11px] font-bold text-emerald-700 md:inline-flex">
               <span
@@ -1562,19 +1528,6 @@ export function AdminPortal({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <select
-              aria-label="Filter by studio organization or branch"
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="hidden rounded-xl border border-[#f5bfd8] bg-white/85 px-3 py-1.5 text-xs font-bold text-[#be185d] outline-none sm:block"
-            >
-              {availableBranches.map((b) => (
-                <option key={b} value={b}>
-                  {b === "All" ? "All Studio Branches" : b}
-                </option>
-              ))}
-            </select>
-
             <button
               aria-label="Open logout confirmation"
               className="flex items-center gap-2.5 rounded-xl p-1.5 pr-3 text-left transition-colors hover:bg-white"
@@ -1612,9 +1565,7 @@ export function AdminPortal({
                     Primary Studio Landing &amp; Live Fact Overview
                   </p>
                   <h1 className="text-2xl font-bold text-[#4a1936]">
-                    {selectedBranch === "All"
-                      ? "All Organizations & Studio Branches"
-                      : selectedBranch}
+                    MiniLikha Bead Charms Overview
                   </h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1633,83 +1584,6 @@ export function AdminPortal({
                     Process Orders &amp; Receipts
                   </button>
                 </div>
-              </div>
-
-              {/* Clickable Organization / Branch Filter Cards */}
-              <div className="grid gap-3 md:grid-cols-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedBranch("All")}
-                  className={`panel p-4 text-left transition ${
-                    selectedBranch === "All"
-                      ? "ring-2 ring-[#ec4899] bg-white/95"
-                      : "hover:bg-white/85"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#ec4899]">
-                      Aggregate View
-                    </span>
-                    {selectedBranch === "All" && (
-                      <span className="rounded-full bg-[#ec4899] px-2 py-0.5 text-[10px] font-bold text-white">
-                        Active
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-[#4a1936]">
-                    All MiniLikha Branches
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-[#be185d]">
-                    {(dashboard?.branchSummaries || []).reduce(
-                      (s, b) => s + b.orders,
-                      0,
-                    )}{" "}
-                    sales ·{" "}
-                    {(dashboard?.branchSummaries || []).reduce(
-                      (s, b) => s + b.products,
-                      0,
-                    )}{" "}
-                    products
-                  </p>
-                </button>
-
-                {(dashboard?.branchSummaries || []).map((b) => {
-                  const isSel = selectedBranch === b.org_name
-                  return (
-                    <button
-                      key={b.org_name}
-                      type="button"
-                      onClick={() =>
-                        setSelectedBranch(isSel ? "All" : b.org_name)
-                      }
-                      className={`panel p-4 text-left transition ${
-                        isSel
-                          ? "ring-2 ring-[#ec4899] bg-white/95"
-                          : "hover:bg-white/85"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#9d5b7f]">
-                          Studio Branch
-                        </span>
-                        {isSel && (
-                          <span className="rounded-full bg-[#ec4899] px-2 py-0.5 text-[10px] font-bold text-white">
-                            Filtered
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 truncate text-sm font-bold text-[#4a1936]">
-                        {b.org_name}
-                      </p>
-                      <p className="mt-1 text-xs font-bold text-[#be185d]">
-                        ₱{b.revenue.toLocaleString("en-PH", { maximumFractionDigits: 0 })}{" "}
-                        <span className="font-normal text-[#9d5b7f]">
-                          ({b.orders} ord · {b.rawMaterials} raw mats)
-                        </span>
-                      </p>
-                    </button>
-                  )
-                })}
               </div>
 
               {/* 4 Fact-Mapped KPI Cards */}
@@ -1794,9 +1668,7 @@ export function AdminPortal({
                     {dashboard?.metrics.totalCustomers || 0}
                   </p>
                   <p className="mt-1 text-xs text-[#9d5b7f]">
-                    {selectedBranch === "All"
-                      ? "Active customer accounts"
-                      : `Customers ordering from ${selectedBranch}`}
+                    Active customer accounts
                   </p>
                 </div>
               </div>
@@ -1814,7 +1686,7 @@ export function AdminPortal({
                       </p>
                     </div>
                     <span className="rounded-full bg-[#fff5fa] px-3 py-1 text-[11px] font-bold text-[#be185d]">
-                      {selectedBranch === "All" ? "All Branches" : selectedBranch}
+                      2023–2026 Live Sync
                     </span>
                   </div>
 
@@ -1923,7 +1795,7 @@ export function AdminPortal({
                                     {p.name}
                                   </p>
                                   <p className="truncate text-[10px] text-[#9d5b7f]">
-                                    {p.sku} · {p.org_name}
+                                    {p.sku} · {p.category}
                                   </p>
                                 </div>
                               </div>
@@ -1986,8 +1858,7 @@ export function AdminPortal({
                       Recent Sales &amp; Customized Order Activity
                     </h2>
                     <p className="text-[11px] text-[#9d5b7f]">
-                      Includes studio branch, customized bead/clay choice, and
-                      12% VAT totals
+                      Includes customized bead material choice and 12% VAT totals
                     </p>
                   </div>
                   <button
@@ -2002,7 +1873,7 @@ export function AdminPortal({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
-                        <th className="table-cell">Order &amp; Branch</th>
+                        <th className="table-cell">Order #</th>
                         <th className="table-cell">Customer</th>
                         <th className="table-cell">Customized Items</th>
                         <th className="table-cell">Subtotal + 12% VAT</th>
@@ -2017,9 +1888,6 @@ export function AdminPortal({
                           <td className="table-cell">
                             <div className="font-bold text-[#4a1936]">
                               {order.order_number}
-                            </div>
-                            <div className="text-[10px] font-semibold text-[#be185d]">
-                              {order.org_name}
                             </div>
                           </td>
                           <td className="table-cell">
@@ -2127,11 +1995,10 @@ export function AdminPortal({
                   >
                     {[
                       "All",
+                      "Bracelets",
                       "Necklaces",
                       "Charms",
-                      "Bracelets",
                       "Bead Mixes",
-                      "DIY Kits",
                     ].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -2162,7 +2029,7 @@ export function AdminPortal({
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="product-cell">Finished Product</th>
-                        <th className="product-cell">Branch &amp; Category</th>
+                        <th className="product-cell">Category</th>
                         <th className="product-cell">Made Of, Size &amp; Color</th>
                         <th className="product-cell">Cost / Price</th>
                         <th className="product-cell">Stock &amp; Threshold</th>
@@ -2204,9 +2071,6 @@ export function AdminPortal({
                             </td>
                             <td className="product-cell">
                               <div className="font-semibold text-[#be185d]">
-                                {p.org_name}
-                              </div>
-                              <div className="text-[11px] text-[#9d5b7f]">
                                 {p.category}
                               </div>
                             </td>
@@ -2339,7 +2203,7 @@ export function AdminPortal({
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="table-cell">Raw Material &amp; SKU</th>
-                        <th className="table-cell">Type &amp; Branch</th>
+                        <th className="table-cell">Material Type</th>
                         <th className="table-cell">Supplier</th>
                         <th className="table-cell">Unit Cost</th>
                         <th className="table-cell">Threshold Status</th>
@@ -2380,9 +2244,6 @@ export function AdminPortal({
                             <td className="table-cell">
                               <div className="font-semibold text-[#4a1936]">
                                 {m.category}
-                              </div>
-                              <div className="text-[11px] font-semibold text-[#be185d]">
-                                {m.org_name}
                               </div>
                             </td>
                             <td className="table-cell font-semibold text-[#6b274e]">
@@ -2493,7 +2354,7 @@ export function AdminPortal({
                         [
                           "Code",
                           "Supplier Name",
-                          "Studio Branch",
+                          "Organization",
                           "Contact Person",
                           "Email",
                           "Phone",
@@ -2706,7 +2567,7 @@ export function AdminPortal({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
-                        <th className="table-cell">Order &amp; Branch</th>
+                        <th className="table-cell">Order #</th>
                         <th className="table-cell">Customer</th>
                         <th className="table-cell">Customized Items</th>
                         <th className="table-cell">Payment &amp; Ref</th>
@@ -2722,9 +2583,6 @@ export function AdminPortal({
                           <td className="table-cell">
                             <div className="font-bold text-[#4a1936]">
                               {order.order_number}
-                            </div>
-                            <div className="text-[10px] font-semibold text-[#be185d]">
-                              {order.org_name}
                             </div>
                             {order.tracking_number && (
                               <div className="text-[10px] text-[#9d5b7f]">
@@ -2883,7 +2741,7 @@ export function AdminPortal({
                 <input
                   value={txQuery}
                   onChange={(e) => setTxQuery(e.target.value)}
-                  placeholder="Search order #, branch, customer, item..."
+                  placeholder="Search order #, customer, item..."
                   className="form-input max-w-xs"
                 />
               </div>
@@ -3054,7 +2912,6 @@ export function AdminPortal({
                       <tr>
                         <th className="table-cell">Account ID</th>
                         <th className="table-cell">Customer</th>
-                        <th className="table-cell">Primary Branch</th>
                         <th className="table-cell">Phone &amp; Address</th>
                         <th className="table-cell">Orders</th>
                         <th className="table-cell">Total Spent (incl. VAT)</th>
@@ -3074,9 +2931,6 @@ export function AdminPortal({
                             <div className="text-[11px] text-[#9d5b7f]">
                               {c.email}
                             </div>
-                          </td>
-                          <td className="table-cell font-semibold text-[#be185d]">
-                            {c.primary_org || STUDIO_BRANCHES[0]}
                           </td>
                           <td className="table-cell max-w-xs truncate">
                             <div className="font-semibold text-[#4a1936]">
@@ -3178,7 +3032,7 @@ export function AdminPortal({
                       <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                         <tr>
                           <th className="table-cell">Finished Item</th>
-                          <th className="table-cell">Branch &amp; Base Material</th>
+                          <th className="table-cell">Base Bead Material</th>
                           <th className="table-cell">Min Threshold</th>
                           <th className="table-cell">Threshold Status</th>
                           <th className="table-cell">Stock &amp; Production Run</th>
@@ -3241,9 +3095,6 @@ export function AdminPortal({
                               </td>
                               <td className="table-cell">
                                 <div className="font-semibold text-[#be185d]">
-                                  {p.org_name}
-                                </div>
-                                <div className="text-[11px] text-[#9d5b7f]">
                                   {p.material_type}
                                 </div>
                               </td>
@@ -3309,7 +3160,7 @@ export function AdminPortal({
                       <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                         <tr>
                           <th className="table-cell">Raw Material</th>
-                          <th className="table-cell">Branch &amp; Supplier</th>
+                          <th className="table-cell">Supplier</th>
                           <th className="table-cell">Min Threshold</th>
                           <th className="table-cell">Threshold Status</th>
                           <th className="table-cell">Replenish from Supplier</th>
@@ -3349,10 +3200,7 @@ export function AdminPortal({
                               </td>
                               <td className="table-cell">
                                 <div className="font-semibold text-[#be185d]">
-                                  {m.org_name}
-                                </div>
-                                <div className="text-[11px] text-[#9d5b7f]">
-                                  Supplier: {m.supplier}
+                                  {m.supplier}
                                 </div>
                               </td>
                               <td className="table-cell font-semibold text-[#6b274e]">
@@ -3421,13 +3269,7 @@ export function AdminPortal({
                     Analytics &amp; Official Reports
                   </h1>
                   <p className="mt-0.5 text-xs text-[#9d5b7f]">
-                    Scope:{" "}
-                    <strong>
-                      {selectedBranch === "All"
-                        ? "All Studio Branches"
-                        : selectedBranch}
-                    </strong>{" "}
-                    · Period:{" "}
+                    Period:{" "}
                     <strong>
                       {reportRange === "all"
                         ? "All Years (2023–2026)"
@@ -3900,11 +3742,10 @@ export function AdminPortal({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fce4f1] px-5 py-4">
                   <div>
                     <h2 className="text-sm font-bold text-[#4a1936]">
-                      Detailed Sales, Branch &amp; 12% VAT Financial Ledger
+                      Detailed Sales &amp; 12% VAT Financial Ledger
                     </h2>
                     <p className="text-[11px] text-[#9d5b7f]">
-                      Complete order audit log for the selected year/period &amp;
-                      studio branch
+                      Complete order audit log for the selected year/period
                     </p>
                   </div>
                   <span className="text-xs font-bold text-[#be185d]">
@@ -3915,7 +3756,7 @@ export function AdminPortal({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
-                        <th className="table-cell">Order &amp; Branch</th>
+                        <th className="table-cell">Order #</th>
                         <th className="table-cell">Date</th>
                         <th className="table-cell">Customer</th>
                         <th className="table-cell">Subtotal</th>
@@ -4474,7 +4315,7 @@ export function AdminPortal({
             <div className="flex items-start justify-between border-b border-[#fce4f1] pb-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                  Official 12% VAT Receipt · {selectedOrder.org_name}
+                  Official 12% VAT Receipt
                 </p>
                 <h2 className="text-xl font-bold text-[#4a1936]">
                   {selectedOrder.order_number}
@@ -4488,7 +4329,7 @@ export function AdminPortal({
                 onClick={() => setSelectedOrder(null)}
                 className="rounded-lg bg-[#fff5fa] px-3 py-1.5 text-xs font-bold text-[#6b274e]"
               >
-                Close
+                ← Back
               </button>
             </div>
 
@@ -4507,7 +4348,7 @@ export function AdminPortal({
               <div className="space-y-1 rounded-xl bg-[#fff5fa] p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <p className="font-bold text-[#4a1936]">
-                    Customer &amp; Studio Branch
+                    Customer Details
                   </p>
                   <span className="rounded bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
                     #USR-{String(selectedOrder.user_id).padStart(4, "0")}
@@ -4518,9 +4359,6 @@ export function AdminPortal({
                 </p>
                 <p className="text-[#9d5b7f]">{selectedOrder.customer_email}</p>
                 <p className="text-[#9d5b7f]">{selectedOrder.customer_phone}</p>
-                <p className="font-semibold text-[#be185d]">
-                  Branch: {selectedOrder.org_name}
-                </p>
                 <div className="mt-2 border-t border-[#fbd9ec] pt-2">
                   <p className="font-semibold text-[#be185d]">
                     Shipping ({selectedOrder.shipping_method})
@@ -4865,36 +4703,19 @@ export function AdminPortal({
                 </label>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="form-label">
-                  Studio Branch / Organization
-                  <select
-                    name="org_name"
-                    className="form-input"
-                    defaultValue={
-                      editingProduct?.org_name || STUDIO_BRANCHES[0]
-                    }
-                  >
-                    {STUDIO_BRANCHES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <div>
                 <label className="form-label">
                   Category
                   <select
                     name="category"
                     className="form-input"
-                    defaultValue={editingProduct?.category || "Charms"}
+                    defaultValue={editingProduct?.category || "Bracelets"}
                   >
                     {[
+                      "Bracelets",
                       "Necklaces",
                       "Charms",
-                      "Bracelets",
                       "Bead Mixes",
-                      "DIY Kits",
                     ].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -5092,7 +4913,7 @@ export function AdminPortal({
                   />
                 </label>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div>
                 <label className="form-label">
                   Material Category (Made Of)
                   <select
@@ -5103,22 +4924,6 @@ export function AdminPortal({
                     {rawMaterialCategories.map((c) => (
                       <option key={c} value={c}>
                         {c}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-label">
-                  Studio Branch
-                  <select
-                    name="org_name"
-                    className="form-input"
-                    defaultValue={
-                      editingMaterial?.org_name || STUDIO_BRANCHES[0]
-                    }
-                  >
-                    {STUDIO_BRANCHES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
                       </option>
                     ))}
                   </select>
@@ -5264,7 +5069,7 @@ export function AdminPortal({
                   />
                 </label>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div>
                 <label className="form-label">
                   Email Address *
                   <input
@@ -5274,22 +5079,6 @@ export function AdminPortal({
                     defaultValue={editingSupplier?.email || ""}
                     required
                   />
-                </label>
-                <label className="form-label">
-                  Studio Branch Served
-                  <select
-                    name="org_name"
-                    className="form-input"
-                    defaultValue={
-                      editingSupplier?.org_name || STUDIO_BRANCHES[0]
-                    }
-                  >
-                    {STUDIO_BRANCHES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -5416,7 +5205,7 @@ export function AdminPortal({
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-[#f5bfd8] bg-[#fff5fa] px-3 py-0.5 text-xs font-bold text-[#be185d]">
-                    Bead Charms · {selectedSupplier.org_name}
+                    Bead Charms
                   </span>
                   <span
                     className={
@@ -5433,9 +5222,9 @@ export function AdminPortal({
                 type="button"
                 aria-label="Close supplier details"
                 onClick={() => setSelectedSupplier(null)}
-                className="rounded-xl bg-[#fff5fa] px-3 py-1.5 text-sm font-bold text-[#6b274e] hover:bg-[#fde7f3]"
+                className="rounded-xl bg-[#fff5fa] px-3 py-1.5 text-xs font-bold text-[#6b274e] hover:bg-[#fde7f3]"
               >
-                ✕
+                ← Back
               </button>
             </div>
 
@@ -5707,19 +5496,15 @@ export function AdminPortal({
                 onClick={() => setSelectedCustomer(null)}
                 className="rounded-lg bg-[#fff5fa] px-3 py-1.5 text-xs font-bold text-[#6b274e]"
               >
-                Close
+                ← Back
               </button>
             </div>
             <div className="mt-4 space-y-3 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl bg-[#fff5fa] p-3">
-                  <p className="font-bold text-[#4a1936]">Contact &amp; Branch</p>
+                  <p className="font-bold text-[#4a1936]">Contact Details</p>
                   <p className="mt-1">Email: {selectedCustomer.email}</p>
                   <p>Phone: {selectedCustomer.phone || "—"}</p>
-                  <p className="font-semibold text-[#be185d]">
-                    Primary Studio:{" "}
-                    {selectedCustomer.primary_org || STUDIO_BRANCHES[0]}
-                  </p>
                 </div>
                 <div className="rounded-xl bg-[#fff5fa] p-3">
                   <p className="font-bold text-[#4a1936]">Identity Credential</p>

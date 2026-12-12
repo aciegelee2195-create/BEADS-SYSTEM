@@ -91,6 +91,24 @@ function CustomerLoginScreen({
         className={`login-card ${mode === "register" ? "login-card--wide" : ""}`}
         aria-labelledby="login-heading"
       >
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              if (mode !== "login") {
+                setMode("login")
+                setError("")
+                setSuccessMsg("")
+              } else {
+                onGuestBrowse()
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#f5bfd8] bg-white/75 px-3 py-1.5 text-xs font-bold text-[#6b274e] shadow-sm transition hover:bg-white hover:text-[#be185d]"
+          >
+            <span aria-hidden="true">←</span>
+            {mode !== "login" ? "Back" : "Back to Shop"}
+          </button>
+        </div>
         <div className="brand">
           <img src="/assets/brand/minilikha-logo.png" alt="MiniLikha" />
         </div>
@@ -109,11 +127,10 @@ function CustomerLoginScreen({
               setMode("login")
               setError("")
             }}
-            className={`rounded-lg py-2 text-xs font-bold transition ${
-              mode === "login" || mode === "reset"
-                ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
-                : "text-[#9d5b7f] hover:text-[#6b274e]"
-            }`}
+            className={`rounded-lg py-2 text-xs font-bold transition ${mode === "login" || mode === "reset"
+              ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
+              : "text-[#9d5b7f] hover:text-[#6b274e]"
+              }`}
           >
             Customer Sign In
           </button>
@@ -124,11 +141,10 @@ function CustomerLoginScreen({
               setError("")
               setSuccessMsg("")
             }}
-            className={`rounded-lg py-2 text-xs font-bold transition ${
-              mode === "register"
-                ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
-                : "text-[#9d5b7f] hover:text-[#6b274e]"
-            }`}
+            className={`rounded-lg py-2 text-xs font-bold transition ${mode === "register"
+              ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
+              : "text-[#9d5b7f] hover:text-[#6b274e]"
+              }`}
           >
             Create Account
           </button>
@@ -397,8 +413,8 @@ function AdminLoginScreen({
   onAuthSuccess: (user: User, token: string) => void
 }) {
   const [mode, setMode] = useState<"login" | "reset">("login")
-  const [email, setEmail] = useState("angel.lou.castro@minilikha.com")
-  const [password, setPassword] = useState("minilikha")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [verification, setVerification] = useState("")
   const [newResetPassword, setNewResetPassword] = useState("")
   const [confirmResetPassword, setConfirmResetPassword] = useState("")
@@ -450,6 +466,28 @@ function AdminLoginScreen({
   return (
     <main className="admin-login-page">
       <section className="admin-login-card" aria-labelledby="admin-login-heading">
+        <div className="mb-2 flex items-center justify-between">
+          {mode !== "login" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login")
+                setError("")
+                setSuccessMsg("")
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#f5bfd8] bg-white/75 px-3 py-1.5 text-xs font-bold text-[#6b274e] shadow-sm transition hover:bg-white hover:text-[#be185d]"
+            >
+              <span aria-hidden="true">←</span> Back
+            </button>
+          ) : (
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#f5bfd8] bg-white/75 px-3 py-1.5 text-xs font-bold text-[#6b274e] no-underline shadow-sm transition hover:bg-white hover:text-[#be185d]"
+            >
+              <span aria-hidden="true">←</span> Back to Shop
+            </a>
+          )}
+        </div>
         <div className="mb-4 flex justify-center">
           <img
             src="/assets/brand/minilikha-logo.png"
@@ -587,35 +625,10 @@ function AdminLoginScreen({
               }}
               className="rounded-xl border border-[#f5bfd8] bg-white/70 py-2.5 text-xs font-bold text-[#6b274e] transition hover:bg-white"
             >
-              Back to Sign In
+              ← Back to Sign In
             </button>
           )}
         </form>
-
-        {mode === "login" && (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("angel.lou.castro@minilikha.com")
-                setPassword("minilikha")
-              }}
-              className="rounded-xl border border-white/80 bg-white/60 px-2 py-2 text-[11px] font-semibold text-[#be185d] backdrop-blur-sm transition hover:bg-white/85"
-            >
-              Studio Admin (Head)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("staff@minilikha.com")
-                setPassword("staff123")
-              }}
-              className="rounded-xl border border-white/80 bg-white/60 px-2 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
-            >
-              Studio Staff (Maria)
-            </button>
-          </div>
-        )}
 
         <p className="mt-5 text-center text-[11px] text-[#9d5b7f]">
           Copyright © 2026 MiniLikha Studio Admin

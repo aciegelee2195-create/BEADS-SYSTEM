@@ -31,11 +31,7 @@ ensureProductBucket().catch((err) => {
   console.warn("Product storage bucket check warning:", err.message)
 })
 
-export const STUDIO_BRANCHES = [
-  "MiniLikha Main Studio (QC)",
-  "MiniLikha Pasig Craft Hub",
-  "MiniLikha Makati Pop-Up",
-]
+export const STUDIO_BRANCHES = ["Bead Charms"]
 
 const VAT_RATE = 0.12
 
@@ -48,25 +44,38 @@ const SHIPPING_FEES = {
 
 const MATERIAL_PRICE_DELTAS = {
   Glass: 0,
+  "Plastic & Acrylic": 0,
   Acrylic: 0,
   Plastic: 0,
+  Wood: 15,
   Woods: 15,
   Recycled: 20,
   Metal: 45,
+  "Natural & Organic": 65,
   "Natural Organic": 65,
 }
 
 function normalizeMaterialLabel(raw = "") {
   const s = String(raw || "").trim()
   if (!s) return ""
+  if (s === "Woods") return "Wood"
+  if (s === "Natural Organic") return "Natural & Organic"
+  if (s === "Acrylic" || s === "Plastic") return "Plastic & Acrylic"
   if (s in MATERIAL_PRICE_DELTAS) return s
   const low = s.toLowerCase()
-  if (low.includes("wood") || low.includes("cocoa") || low.includes("terracotta"))
-    return "Woods"
-  if (low.includes("plastic") || low.includes("letter") || low.includes("polymer"))
-    return "Plastic"
-  if (low.includes("recycl") || low.includes("sea") || low.includes("air-dry"))
-    return "Recycled"
+  if (low.includes("coconut") || low.includes("bamboo") || low.includes("seed"))
+    return "Natural & Organic"
+  if (low.includes("wood") || low.includes("cocoa") || low.includes("acacia"))
+    return "Wood"
+  if (
+    low.includes("plastic") ||
+    low.includes("acrylic") ||
+    low.includes("pastel") ||
+    low.includes("letter") ||
+    low.includes("resin")
+  )
+    return "Plastic & Acrylic"
+  if (low.includes("recycl") || low.includes("sea-glass")) return "Recycled"
   if (low.includes("metal") || low.includes("gold") || low.includes("alloy"))
     return "Metal"
   if (
@@ -77,18 +86,12 @@ function normalizeMaterialLabel(raw = "") {
     low.includes("quartz") ||
     low.includes("crystal")
   )
-    return "Natural Organic"
-  if (low.includes("acrylic") || low.includes("pastel") || low.includes("resin"))
-    return "Acrylic"
+    return "Natural & Organic"
   return "Glass"
 }
 
-function normalizeOrgName(raw) {
-  const trimmed = String(raw || "").trim()
-  if (!trimmed || trimmed === "Bead Charms") {
-    return STUDIO_BRANCHES[0]
-  }
-  return trimmed
+function normalizeOrgName() {
+  return "Bead Charms"
 }
 
 // ============================================================================
@@ -531,10 +534,6 @@ function inferDefaultSize(category = "") {
       return "16.5cm Standard Wrist"
     case "Charms":
       return "3.5cm Clasp Charm"
-    case "DIY Kits":
-      return "18-Grid Organizer Box"
-    case "Clay Crafts":
-      return "6cm Artisan Piece"
     default:
       return "120g Curated Pack"
   }
@@ -554,27 +553,20 @@ function extractProductSpec(row) {
     cleanDesc = rawDesc.slice(match[0].length).trim()
   }
   const stored = productSpecsCache[row?.id] || {}
-  const fallbackBranch =
-    STUDIO_BRANCHES[Number(row?.id || 0) % STUDIO_BRANCHES.length]
   return {
-    branch: normalizeOrgName(
-      stored.branch ||
-        (row?.org_name && row.org_name !== "Bead Charms"
-          ? row.org_name
-          : fallbackBranch),
-    ),
+    branch: "Bead Charms",
     description: cleanDesc,
     material_type: normalizeMaterialLabel(
       stored.material_type ||
         parsed.material_type ||
-        inferDefaultMaterial(row?.category, row?.name),
+        inferDefaultMaterial(row?.category, `${row?.name} ${cleanDesc}`),
     ),
     size_dimensions:
       stored.size_dimensions ||
       parsed.size_dimensions ||
       inferDefaultSize(row?.category),
     color_design:
-      stored.color_design || parsed.color_design || "Blush Pink & Pastel Multi",
+      stored.color_design || parsed.color_design || "Artisan Finish",
     customizable:
       stored.customizable !== undefined
         ? Boolean(stored.customizable)
@@ -669,14 +661,9 @@ function normalizeMaterial(m) {
   const { unit_cost, audited } = parseMaterialAuditedCost(m.audited)
   const computedStatus =
     stock <= 0 ? "Out of Stock" : stock <= reorder ? "Low Stock" : "Sufficient"
-  const mappedBranch =
-    materialBranchesCache[m.sku] ||
-    (m.org_name && m.org_name !== "Bead Charms"
-      ? m.org_name
-      : STUDIO_BRANCHES[0])
   return {
     ...m,
-    org_name: normalizeOrgName(mappedBranch),
+    org_name: "Bead Charms",
     stock,
     reorder,
     unit_cost,
@@ -1849,6 +1836,29 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
       .single()
 
     if (error) throw error
+    if (supplier?.trim() && (await isSuppliersTableReady())) {
+      const { data: existSup } = await supabase
+        .from("suppliers")
+        .select("id")
+        .eq("name", supplier.trim())
+        .maybeSingle()
+      if (!existSup) {
+        const list = await loadSuppliers()
+        const autoCode = `SUP-${String(list.length + 1).padStart(3, "0")}`
+        await supabase.from("suppliers").insert({
+          code: autoCode,
+          supplier_code: autoCode,
+          org_name: "Bead Charms",
+          name: supplier.trim(),
+          material_focus: category.trim(),
+          materials_supplied: category.trim(),
+          payment_terms: "GCash / Bank Transfer / COD",
+          lead_time_days: 3,
+          lead_time: 3,
+          status: "Active",
+        })
+      }
+    }
     res.status(201).json({ material: normalizeMaterial(created) })
   } catch (err) {
     res

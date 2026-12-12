@@ -20,7 +20,7 @@ const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "")
 export const SUPABASE_BUCKET_BASE =
   "https://crjvqnoqnukmmvsjftdv.supabase.co/storage/v1/object/public/product-images"
 export const DEFAULT_PRODUCT_IMAGE = `${SUPABASE_BUCKET_BASE}/bead-mix.jpg`
-export const HERO_BUCKET_IMAGE = `${SUPABASE_BUCKET_BASE}/bead-drawer.jpg`
+export const HERO_BUCKET_IMAGE = `${SUPABASE_BUCKET_BASE}/bead-mix.jpg`
 
 export function resolveProductImage(raw?: string | null): string {
   const val = String(raw || "").trim()

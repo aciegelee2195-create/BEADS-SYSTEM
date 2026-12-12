@@ -9,8 +9,8 @@ import {
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
 import {
+  CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
-  STUDIO_BRANCHES,
   VAT_RATE,
   type Order,
   type OrderStatus,
@@ -44,11 +44,10 @@ const banks = ["BDO", "BPI", "Metrobank", "UnionBank", "Security Bank"]
 
 const categories = [
   "All",
+  "Bracelets",
   "Necklaces",
   "Charms",
-  "Bracelets",
   "Bead Mixes",
-  "DIY Kits",
 ]
 
 const colorPresets = [
@@ -181,7 +180,6 @@ export function Storefront({
   const [orderTab, setOrderTab] = useState<"All" | OrderStatus>("All")
 
   const [activeCategory, setActiveCategory] = useState("All")
-  const [activeBranch, setActiveBranch] = useState("All")
   const [query, setQuery] = useState("")
   const [shopPage, setShopPage] = useState(1)
   const [ordersPage, setOrdersPage] = useState(1)
@@ -216,7 +214,7 @@ export function Storefront({
     postalCode: user?.postal_code || "",
     landmark: user?.landmark || "",
     phone: user?.phone || "",
-    org_name: STUDIO_BRANCHES[0] as string,
+    org_name: CANONICAL_ORG as string,
     payment: "GCash" as PaymentMethod,
     bank: "BDO",
     paymentReference: "",
@@ -427,14 +425,6 @@ export function Storefront({
     return [...categories, ...extra]
   }, [products])
 
-  const branchList = useMemo(() => {
-    const set = new Set<string>(STUDIO_BRANCHES)
-    for (const p of products) {
-      if (p.org_name) set.add(p.org_name)
-    }
-    return ["All", ...Array.from(set)]
-  }, [products])
-
   useEffect(() => {
     refreshMyOrders()
     if (user) {
@@ -457,18 +447,18 @@ export function Storefront({
     return products.filter(
       (product) =>
         (activeCategory === "All" || product.category === activeCategory) &&
-        (activeBranch === "All" || product.org_name === activeBranch) &&
         (!normalized ||
           product.name.toLowerCase().includes(normalized) ||
           product.category.toLowerCase().includes(normalized) ||
-          (product.material_type || "").toLowerCase().includes(normalized)),
+          (product.material_type || "").toLowerCase().includes(normalized) ||
+          (product.description || "").toLowerCase().includes(normalized)),
     )
-  }, [products, activeCategory, activeBranch, query])
+  }, [products, activeCategory, query])
 
   const SHOP_PAGE_SIZE = 6
   useEffect(() => {
     setShopPage(1)
-  }, [activeCategory, activeBranch, query])
+  }, [activeCategory, query])
 
   const paginatedProducts = useMemo(() => {
     const totalPages = Math.max(
@@ -633,7 +623,7 @@ export function Storefront({
     setCheckoutError("")
     try {
       const shippingAddress = isPickup
-        ? `Pickup at ${checkoutDetails.org_name}`
+        ? "MiniLikha Studio Pickup"
         : [
             checkoutDetails.street,
             checkoutDetails.barangay,
@@ -830,7 +820,7 @@ export function Storefront({
   return (
     <div className="store-page">
       <div className="announcement">
-        Customizable Bead Materials (Woods · Plastic · Glass · Acrylic · Natural Organic · Metal · Recycled) · Free shipping over ₱1,000
+        Handmade Custom Beadwork (Plastic &amp; Acrylic · Glass · Wood · Natural &amp; Organic: Coconut Shell, Seeds, Bamboo &amp; Pearls) · Free shipping over ₱1,000
       </div>
       <header className="site-header">
         <button
@@ -859,6 +849,9 @@ export function Storefront({
             }}
           >
             Products
+          </a>
+          <a href="#faq" onClick={() => setMenuOpen(false)}>
+            FAQs
           </a>
           <button
             type="button"
@@ -936,9 +929,9 @@ export function Storefront({
               big joy.
             </h1>
             <p className="hero-text">
-              Custom beadwork, playful charms, and DIY craft kits — choose what
-              your piece is made of: Glass, Acrylic, Plastic, Woods, Recycled,
-              Metal, or Natural Organic beads.
+              handmade custom beadwork and artisan charms-choose your favorite
+              glass beads,freshwater pearls,rose quartz and many choices to pick
+              from
             </p>
             <a className="primary-button hero-button" href="#shop">
               Customize &amp; shop <Icon name="arrow" size={19} />
@@ -949,7 +942,7 @@ export function Storefront({
               src={HERO_BUCKET_IMAGE}
               alt="A colorful collection of beads"
               onError={(e) => {
-                e.currentTarget.src = "/assets/products/bead-drawer.jpg"
+                e.currentTarget.src = "/assets/products/bead-mix.jpg"
               }}
             />
             <div className="hero-sticker">
@@ -971,22 +964,6 @@ export function Storefront({
             <div>
               <p className="eyebrow">Customizable Beadwork Studio</p>
               <h2>Pick your piece &amp; choose what it&apos;s made of</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-bold text-[#6b274e]">
-                Studio Branch:
-              </label>
-              <select
-                value={activeBranch}
-                onChange={(e) => setActiveBranch(e.target.value)}
-                className="rounded-xl border border-[#f5bfd8] bg-white/80 px-3 py-1.5 text-xs font-bold text-[#be185d] outline-none backdrop-blur-sm"
-              >
-                {branchList.map((b) => (
-                  <option key={b} value={b}>
-                    {b === "All" ? "All Studio Branches" : b}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
 
@@ -1085,9 +1062,6 @@ export function Storefront({
                           <p className="mt-1 text-[11px] font-medium text-[#9d5b7f]">
                             Made of: <strong className="text-[#6b274e]">{product.material_type}</strong> · {product.size_dimensions}
                           </p>
-                          <p className="mt-0.5 text-[10px] font-semibold text-[#be185d]">
-                            {product.org_name}
-                          </p>
                         </div>
                         <div className="text-right">
                           <strong>₱{product.price.toFixed(2)}</strong>
@@ -1117,14 +1091,13 @@ export function Storefront({
           ) : (
             <div className="empty-results">
               <h3>No tiny treasures found</h3>
-              <p>Try another search or browse all studio branches.</p>
+              <p>Try another search or product category.</p>
               <button
                 className="primary-button"
                 type="button"
                 onClick={() => {
                   setQuery("")
                   setActiveCategory("All")
-                  setActiveBranch("All")
                 }}
               >
                 View all
@@ -1135,8 +1108,8 @@ export function Storefront({
 
         <section className="store-benefits" aria-label="Why shop with MiniLikha">
           <article>
-            <strong>7 specific bead materials</strong>
-            <span>Woods, Plastic, Glass, Acrylic, Natural Organic, Metal &amp; Recycled</span>
+            <strong>Custom bead materials</strong>
+            <span>Plastic &amp; Acrylic, Glass, Wood, Coconut Shell, Seeds, Bamboo &amp; Pearls</span>
           </article>
           <article>
             <strong>Official 12% VAT receipts</strong>
@@ -1152,21 +1125,35 @@ export function Storefront({
           </article>
         </section>
 
-        <section className="store-guide">
+        <section className="store-guide" id="faq">
           <div>
-            <p className="eyebrow">Shopping made simple</p>
-            <h2>Everything you need to customize &amp; shop with confidence.</h2>
+            <p className="eyebrow">Frequently Asked Questions</p>
+            <h2>Frequently Asked Questions</h2>
+            <p className="mt-3 text-sm text-[#7c385e]">
+              Everything you need to customize &amp; shop MiniLikha handmade
+              beadwork with confidence.
+            </p>
           </div>
           <div className="faq-list">
-            <details>
-              <summary>What materials are MiniLikha bead products made of?</summary>
+            <details open>
+              <summary>What types of beads are MiniLikha products made of?</summary>
               <p>
-                Click “Customize &amp; Add” on any product to choose what your
-                beadwork is made of: <strong>Woods</strong>,{" "}
-                <strong>Plastic</strong>, <strong>Glass</strong>,{" "}
-                <strong>Acrylic</strong>, <strong>Natural Organic</strong>{" "}
-                (freshwater pearl, shell &amp; stone), <strong>Metal</strong>,
-                or <strong>Recycled</strong> eco beads.
+                Every MiniLikha piece can be crafted in{" "}
+                <strong>Plastic &amp; Acrylic</strong>, <strong>Glass</strong>{" "}
+                (Japanese Miyuki seed &amp; lampwork glass),{" "}
+                <strong>Wood</strong> (carved acacia &amp; cocoa wood),{" "}
+                <strong>Natural &amp; Organic</strong> (coconut shell, seeds,
+                bamboo, freshwater pearls &amp; rose quartz),{" "}
+                <strong>Metal</strong>, or <strong>Recycled</strong> sea-glass
+                beads.
+              </p>
+            </details>
+            <details>
+              <summary>How do I customize my bracelet, necklace, or charm?</summary>
+              <p>
+                Click “Customize &amp; Add” on any product to choose your bead
+                material, size, color palette, and optional custom letter or
+                charm note before adding it to your shopping bag.
               </p>
             </details>
             <details>
@@ -1178,18 +1165,18 @@ export function Storefront({
               </p>
             </details>
             <details>
-              <summary>Where can I see my receipts and order history?</summary>
+              <summary>Where can I track my order or view receipts?</summary>
               <p>
                 Open “My Orders” in the top menu or inside your Account drawer
-                to view all orders placed by your account and reprint receipts.
+                to view your automatic courier tracking number, order status,
+                and printable official VAT receipts.
               </p>
             </details>
           </div>
         </section>
 
         <section className="customer-note">
-          <p>“Being able to choose Natural Organic pearls, Recycled sea-glass, or Carved Woods made my bracelet truly one-of-a-kind!”</p>
-          <span>— Mara, verified customer</span>
+          <p>“Beading is like a little piece of happiness you can hold in your hands.”</p>
         </section>
       </main>
 
@@ -1222,7 +1209,14 @@ export function Storefront({
           >
             <div className="checkout-heading">
               <div>
-                <p className="eyebrow">{customizingProduct.org_name}</p>
+                <button
+                  type="button"
+                  onClick={() => setCustomizingProduct(null)}
+                  className="mb-2 inline-flex min-h-0 w-auto items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back
+                </button>
+                <p className="eyebrow">{customizingProduct.category}</p>
                 <h2 id="customize-modal-title">
                   Customize {customizingProduct.name}
                 </h2>
@@ -1410,6 +1404,13 @@ export function Storefront({
           <aside className="cart-drawer" aria-label="Shopping bag">
             <div className="cart-heading">
               <div>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(false)}
+                  className="mb-2 inline-flex min-h-0 w-auto items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back
+                </button>
                 <p className="eyebrow">Your customized picks</p>
                 <h2>Shopping bag</h2>
               </div>
@@ -1553,6 +1554,13 @@ export function Storefront({
           <aside className="account-drawer" aria-label="Your account">
             <div className="cart-heading">
               <div>
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen(false)}
+                  className="mb-2 inline-flex min-h-0 w-auto items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back
+                </button>
                 <p className="eyebrow">
                   {user ? "Welcome back" : "Guest session"}
                 </p>
@@ -1682,6 +1690,13 @@ export function Storefront({
           >
             <div className="flex items-start justify-between gap-4 border-b border-[#fde7f3] pb-4">
               <div>
+                <button
+                  type="button"
+                  onClick={() => setOrdersOpen(false)}
+                  className="mb-2 inline-flex items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/85 px-3 py-1 text-xs font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back to Shop
+                </button>
                 <p className="eyebrow">Account Order History</p>
                 <h2
                   id="my-orders-title"
@@ -1739,9 +1754,6 @@ export function Storefront({
                         <div>
                           <span className="text-sm font-bold text-[#4a1936]">
                             {order.order_number}
-                          </span>
-                          <span className="ml-2 rounded-full bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
-                            {order.org_name}
                           </span>
                           <span className="ml-2 text-xs text-[#9d5b7f]">
                             {new Date(order.placed_at).toLocaleString()}
@@ -1891,6 +1903,20 @@ export function Storefront({
           >
             <div className="checkout-heading">
               <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (checkoutStep === "review") {
+                      setCheckoutStep("details")
+                    } else {
+                      setCheckoutOpen(false)
+                      setCartOpen(true)
+                    }
+                  }}
+                  className="mb-2 inline-flex min-h-0 w-auto items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back
+                </button>
                 <p className="eyebrow">
                   {checkoutStep === "details" ? "Almost yours" : "Final check"}
                 </p>
@@ -1918,40 +1944,19 @@ export function Storefront({
                   setCheckoutStep("review")
                 }}
               >
-                <div className="checkout-field-row">
-                  <div>
-                    <label htmlFor="checkout-name">Full name</label>
-                    <input
-                      id="checkout-name"
-                      value={checkoutDetails.name}
-                      onChange={(event) =>
-                        setCheckoutDetails({
-                          ...checkoutDetails,
-                          name: event.target.value,
-                        })
-                      }
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-branch">Fulfilling Studio Branch</label>
-                    <select
-                      id="checkout-branch"
-                      value={checkoutDetails.org_name}
-                      onChange={(event) =>
-                        setCheckoutDetails({
-                          ...checkoutDetails,
-                          org_name: event.target.value,
-                        })
-                      }
-                    >
-                      {STUDIO_BRANCHES.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div>
+                  <label htmlFor="checkout-name">Full name</label>
+                  <input
+                    id="checkout-name"
+                    value={checkoutDetails.name}
+                    onChange={(event) =>
+                      setCheckoutDetails({
+                        ...checkoutDetails,
+                        name: event.target.value,
+                      })
+                    }
+                    required
+                  />
                 </div>
 
                 <fieldset className="payment-options">
@@ -2209,7 +2214,7 @@ export function Storefront({
                 {checkoutDetails.payment === "Cash on delivery" && (
                   <p className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3 text-xs font-medium text-[#4a1936]">
                     Cash on Delivery selected. Your order receipt will be sent
-                    to {checkoutDetails.org_name} to craft, pack, and ship.
+                    to MiniLikha Studio to craft, pack, and ship.
                   </p>
                 )}
 
@@ -2249,7 +2254,7 @@ export function Storefront({
             ) : (
               <div className="checkout-review">
                 <div className="review-section">
-                  <h3>Customized Items ({checkoutDetails.org_name})</h3>
+                  <h3>Customized Items</h3>
                   {resolvedCartLines.map((line) => (
                     <div className="review-item" key={line.key}>
                       <span>
@@ -2268,7 +2273,7 @@ export function Storefront({
                   <p>{checkoutDetails.name}</p>
                   {isPickup ? (
                     <p>
-                      {checkoutDetails.org_name} · Ready in 1–2 business days
+                      MiniLikha Studio Pickup · Ready in 1–2 business days
                     </p>
                   ) : (
                     <>
@@ -2364,7 +2369,7 @@ export function Storefront({
                 type="button"
                 onClick={() => setReceiptOpen(false)}
               >
-                Close
+                ← Back
               </button>
               <button
                 className="primary-button"
@@ -2377,7 +2382,7 @@ export function Storefront({
             <div className="receipt-paper">
               <Brand compact />
               <p className="receipt-kicker">
-                Official VAT Order Receipt · {receipt.org_name}
+                Official VAT Order Receipt
               </p>
               <h2 id="receipt-title">Thank you for your order</h2>
               <div className="receipt-meta">
@@ -2472,8 +2477,7 @@ export function Storefront({
                   )}
                 </div>
                 <div>
-                  <h3>Payment &amp; Branch</h3>
-                  <p>{receipt.org_name}</p>
+                  <h3>Payment</h3>
                   <p>
                     {receipt.payment_method}
                     {receipt.bank_name ? ` · ${receipt.bank_name}` : ""}
@@ -2601,6 +2605,21 @@ export function Storefront({
           >
             <div className="checkout-heading">
               <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (authMode !== "login") {
+                      setAuthMode("login")
+                      setAuthError("")
+                      setAuthSuccess("")
+                    } else {
+                      setAuthModalOpen(false)
+                    }
+                  }}
+                  className="mb-2 inline-flex min-h-0 w-auto items-center gap-1 rounded-full border border-[#f5bfd8] bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#6b274e] hover:bg-white hover:text-[#be185d]"
+                >
+                  ← Back
+                </button>
                 <p className="eyebrow">Customer Account</p>
                 <h2>
                   {authMode === "login"

@@ -1,12 +1,6 @@
 export type UserRole = "customer" | "admin" | "staff"
 
-export const STUDIO_BRANCHES = [
-  "MiniLikha Main Studio (QC)",
-  "MiniLikha Pasig Craft Hub",
-  "MiniLikha Makati Pop-Up",
-] as const
-
-export type StudioBranch = (typeof STUDIO_BRANCHES)[number] | string
+export const CANONICAL_ORG = "Bead Charms" as const
 
 export const CUSTOM_MATERIAL_OPTIONS = [
   {
@@ -16,26 +10,26 @@ export const CUSTOM_MATERIAL_OPTIONS = [
     rawCategory: "Glass",
   },
   {
-    name: "Acrylic",
-    subtitle: "Glossy pastel & floral acrylic beads",
+    name: "Plastic & Acrylic",
+    subtitle: "Glossy pastel floral, star & alphabet beads",
     priceDelta: 0,
-    rawCategory: "Acrylic",
+    rawCategory: "Plastic & Acrylic",
   },
   {
-    name: "Plastic",
-    subtitle: "Lightweight pony & alphabet plastic beads",
-    priceDelta: 0,
-    rawCategory: "Plastic",
-  },
-  {
-    name: "Woods",
-    subtitle: "Hand-carved natural acacia & coconut wood",
+    name: "Wood",
+    subtitle: "Hand-carved Philippine acacia & cocoa wood beads",
     priceDelta: 15,
-    rawCategory: "Woods",
+    rawCategory: "Wood",
+  },
+  {
+    name: "Natural & Organic",
+    subtitle: "Coconut shell, seeds, bamboo, freshwater pearls & rose quartz",
+    priceDelta: 65,
+    rawCategory: "Natural & Organic",
   },
   {
     name: "Recycled",
-    subtitle: "Eco upcycled sea-glass & recycled resin beads",
+    subtitle: "Eco upcycled frosted sea-glass beads",
     priceDelta: 20,
     rawCategory: "Recycled",
   },
@@ -44,12 +38,6 @@ export const CUSTOM_MATERIAL_OPTIONS = [
     subtitle: "18K gold-plated, silver & stainless metal beads",
     priceDelta: 45,
     rawCategory: "Metal",
-  },
-  {
-    name: "Natural Organic",
-    subtitle: "Freshwater pearl, mother-of-pearl shell & stone",
-    priceDelta: 65,
-    rawCategory: "Natural Organic",
   },
 ] as const
 

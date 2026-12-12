@@ -105,11 +105,11 @@ VALUES
     '(0918) 933-1024',
     '82 Shoe Ave., Sta. Elena, Marikina City',
     'https://www.ecotimberbeads.ph',
-    'Woods (Carved Acacia & Coconut Beads), Recycled Sea-Glass & Upcycled Beads',
-    'Bank Transfer / GCash (50% deposit on bulk wood & recycled lots)',
+    'Carved Acacia & Cocoa Wood Beads, Coconut Shell, Natural Seeds, Bamboo & Recycled Sea-Glass Beads',
+    'Bank Transfer / GCash (50% deposit on bulk wood & natural organic lots)',
     4,
     'Active',
-    'Sustainably carved Philippine wood beads and frosted recycled sea-glass beads.'
+    'Sustainably crafted Philippine wood beads, coconut shell discs, bamboo tubes, natural seeds, and frosted recycled sea-glass.'
   ),
   (
     'SUP-003',
@@ -120,11 +120,11 @@ VALUES
     '(0917) 554-0982',
     '29 East Capitol Drive, Kapitolyo, Pasig City',
     'https://www.polypastel.ph',
-    'Acrylic Flower Beads, Lightweight Plastic Alphabet & Pony Beads',
+    'Plastic & Acrylic Beads, Pastel Flower & Star Beads, Lightweight Alphabet Pony Beads',
     'GCash / Bank Transfer / COD',
     2,
     'Active',
-    'Supplies glossy acrylic flower beads and lightweight plastic pony & letter beads.'
+    'Supplies glossy pastel acrylic flower beads, star charms, and lightweight plastic alphabet & pony beads.'
   ),
   (
     'SUP-004',
