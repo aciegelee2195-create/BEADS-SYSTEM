@@ -416,7 +416,7 @@ function composeMaterialAudited(dateLabel, unitCost) {
 
 function normalizeMaterial(m) {
   const stock = Number(m.stock || 0)
-  const reorder = Number(m.reorder || 5)
+  const reorder = Math.max(10, Number(m.reorder || 10))
   const { unit_cost, audited } = parseMaterialAuditedCost(m.audited)
   const computedStatus =
     stock <= 0 ? "Out of Stock" : stock <= reorder ? "Low Stock" : "Sufficient"
@@ -492,7 +492,7 @@ function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
   const spec = extractProductSpec(p)
   const price = Number(p.price || 0)
   const cost = Number(p.cost || 0) || +(price * 0.44).toFixed(2)
-  const reorder = Number(p.reorder_level || p.min_stock || 10)
+  const reorder = Math.max(10, Number(p.reorder_level || p.min_stock || 10))
   return {
     ...p,
     org_name: normalizeOrgName(p.org_name),
@@ -501,7 +501,7 @@ function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
     cost,
     stock: Number(p.stock || 0),
     reorder_level: reorder,
-    min_stock: Number(p.min_stock || reorder),
+    min_stock: Math.max(10, Number(p.min_stock || reorder)),
     description: spec.description,
     material_type: spec.material_type,
     size_dimensions: spec.size_dimensions,
@@ -638,7 +638,7 @@ async function adjustLinkedRawMaterialStock(materialHint, skuHint, orgName, delt
     if (!target) return null
 
     const nextStock = Math.max(0, Number(target.stock || 0) + Number(deltaUnits))
-    const reorder = Number(target.reorder || 5)
+    const reorder = Math.max(10, Number(target.reorder || 10))
     const nextStatus =
       nextStock <= 0
         ? "Out of Stock"
@@ -1147,7 +1147,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       cost !== undefined && Number(cost) >= 0
         ? Number(cost)
         : +(numericPrice * 0.45).toFixed(2)
-    const numericReorder = Math.max(1, Number(reorder_level) || 10)
+    const numericReorder = Math.max(10, Number(reorder_level) || 10)
     const status = numericStock === 0 ? "Out of Stock" : "Active"
 
     let finalImageUrl = String(image || "").trim()
@@ -1254,10 +1254,12 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       cost !== undefined
         ? Number(cost)
         : Number(existing.cost || +(nextPrice * 0.45).toFixed(2))
-    const nextReorder =
+    const nextReorder = Math.max(
+      10,
       reorder_level !== undefined
         ? Number(reorder_level)
-        : Number(existing.reorder_level || 10)
+        : Number(existing.reorder_level || 10),
+    )
 
     let nextImage = image?.trim() || existing.image
     if (imageDataUrl && String(imageDataUrl).startsWith("data:image/")) {
@@ -1400,7 +1402,7 @@ app.post(
         const nextMatStatus =
           nextMatStock <= 0
             ? "Out of Stock"
-            : nextMatStock <= Number(targetMat.reorder || 5)
+            : nextMatStock <= Math.max(10, Number(targetMat.reorder || 10))
               ? "Low Stock"
               : "Sufficient"
         const { data: mUpd } = await supabase
@@ -1525,7 +1527,7 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
       category = "Glass Beads",
       org_name = STUDIO_BRANCHES[0],
       stock = 20,
-      reorder = 8,
+      reorder = 10,
       unit = "packs",
       unit_cost = 120,
       supplier = "Manila Miyuki & Glass Bead Co.",
@@ -1537,7 +1539,7 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
     }
 
     const numericStock = Math.max(0, Math.floor(Number(stock) || 0))
-    const numericReorder = Math.max(1, Math.floor(Number(reorder) || 5))
+    const numericReorder = Math.max(10, Math.floor(Number(reorder) || 10))
     const status =
       numericStock <= 0
         ? "Out of Stock"
@@ -1591,8 +1593,8 @@ app.put("/api/materials/:id", requireAuth, requireAdmin, async (req, res) => {
         : Number(existing.stock)
     const nextReorder =
       req.body?.reorder !== undefined
-        ? Math.max(1, Math.floor(Number(req.body.reorder) || 5))
-        : Number(existing.reorder)
+        ? Math.max(10, Math.floor(Number(req.body.reorder) || 10))
+        : Math.max(10, Number(existing.reorder || 10))
     const nextCost =
       req.body?.unit_cost !== undefined
         ? Number(req.body.unit_cost)

@@ -84,22 +84,23 @@ function orderBadgeClass(status: OrderStatus) {
 }
 
 function stockBadge(stock: number, reorderLevel: number) {
+  const minThreshold = Math.max(10, reorderLevel || 10)
   if (stock <= 0) {
     return {
-      label: `Critical (0 / Min ${reorderLevel})`,
+      label: `Critical (0 / Min ${minThreshold})`,
       shortLabel: "Out of Stock",
       cls: "product-status product-status-out-of-stock",
     }
   }
-  if (stock <= reorderLevel) {
+  if (stock <= minThreshold) {
     return {
-      label: `Low (${stock} / Min ${reorderLevel})`,
+      label: `Low (${stock} / Min ${minThreshold})`,
       shortLabel: "Low Stock",
       cls: "product-status product-status-low-stock",
     }
   }
   return {
-    label: `Healthy (${stock} / Min ${reorderLevel})`,
+    label: `Healthy (${stock} / Min ${minThreshold})`,
     shortLabel: "In Stock",
     cls: "product-status product-status-in-stock",
   }
@@ -579,7 +580,7 @@ export function AdminPortal({
       price: Number(form.get("price") || 0),
       cost: Number(form.get("cost") || 0),
       stock: Number(form.get("stock") || 0),
-      reorder_level: Number(form.get("reorder_level") || 10),
+      reorder_level: Math.max(10, Number(form.get("reorder_level") || 10)),
       material_type: String(
         form.get("material_type") || CUSTOM_MATERIAL_OPTIONS[0].name,
       ),
@@ -678,7 +679,7 @@ export function AdminPortal({
       org_name: String(form.get("org_name") || STUDIO_BRANCHES[0]),
       supplier: String(form.get("supplier") || ""),
       stock: Number(form.get("stock") || 0),
-      reorder: Number(form.get("reorder") || 8),
+      reorder: Math.max(10, Number(form.get("reorder") || 10)),
       unit: String(form.get("unit") || "packs").trim(),
       unit_cost: Number(form.get("unit_cost") || 100),
     }
@@ -1861,10 +1862,10 @@ export function AdminPortal({
                   <div className="flex items-center justify-between pb-2">
                     <div>
                       <h2 className="text-sm font-bold text-[#4a1936]">
-                        Low-Stock Threshold Alerts
+                        Low-Stock Threshold Alerts (Min 10)
                       </h2>
                       <p className="text-[10px] text-[#9d5b7f]">
-                        Rule: Stock ≤ Item Minimum Reorder Threshold
+                        Rule: Stock ≤ Minimum 10 Reorder Threshold
                       </p>
                     </div>
                     <button
@@ -4081,16 +4082,19 @@ export function AdminPortal({
                       />
                     </label>
                     <label className="form-label">
-                      Default Low-Stock Alert Level
+                      Default Low-Stock Alert Level (Min 10)
                       <input
                         type="number"
-                        min="1"
+                        min="10"
                         className="form-input h-11"
-                        value={systemSettings.lowStockThreshold}
+                        value={Math.max(10, systemSettings.lowStockThreshold)}
                         onChange={(e) =>
                           setSystemSettings((s: typeof systemSettings) => ({
                             ...s,
-                            lowStockThreshold: Number(e.target.value),
+                            lowStockThreshold: Math.max(
+                              10,
+                              Number(e.target.value) || 10,
+                            ),
                           }))
                         }
                       />
@@ -4716,13 +4720,16 @@ export function AdminPortal({
                   />
                 </label>
                 <label className="form-label">
-                  Min Stock
+                  Min Stock (≥ 10)
                   <input
                     name="reorder_level"
                     type="number"
-                    min="1"
+                    min="10"
                     className="form-input"
-                    defaultValue={editingProduct?.reorder_level ?? 10}
+                    defaultValue={Math.max(
+                      10,
+                      editingProduct?.reorder_level ?? 10,
+                    )}
                   />
                 </label>
               </div>
@@ -4877,13 +4884,13 @@ export function AdminPortal({
                   />
                 </label>
                 <label className="form-label">
-                  Min Reorder
+                  Min Reorder (≥ 10)
                   <input
                     name="reorder"
                     type="number"
-                    min="1"
+                    min="10"
                     className="form-input"
-                    defaultValue={editingMaterial?.reorder ?? 8}
+                    defaultValue={Math.max(10, editingMaterial?.reorder ?? 10)}
                     required
                   />
                 </label>

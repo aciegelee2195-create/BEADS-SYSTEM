@@ -223,7 +223,7 @@ async function run() {
       name: "Artisan Terracotta Clay Block (Kiln/Air Grade)",
       category: "Terracotta Clay",
       stock: 4,
-      reorder: 8,
+      reorder: 10,
       unit: "kg blocks",
       supplier: "TerraCraft Clay & Kiln Supplies PH",
       status: "Low Stock",
@@ -275,7 +275,7 @@ async function run() {
       name: "Palawan Freshwater Baroque Pearl Strands",
       category: "Pearls",
       stock: 22,
-      reorder: 8,
+      reorder: 10,
       unit: "strands",
       supplier: "LuxePearl & Crystal Palawan",
       status: "Sufficient",
@@ -288,7 +288,7 @@ async function run() {
       name: "Natural Rose Quartz 6mm Gemstone Beads",
       category: "Crystals",
       stock: 5,
-      reorder: 8,
+      reorder: 10,
       unit: "strands",
       supplier: "LuxePearl & Crystal Palawan",
       status: "Low Stock",
@@ -340,7 +340,7 @@ async function run() {
       name: "Satin Acrylic Clay Glaze & UV Resin Sealer",
       category: "Paints & Sealers",
       stock: 19,
-      reorder: 6,
+      reorder: 10,
       unit: "bottles",
       supplier: "TerraCraft Clay & Kiln Supplies PH",
       status: "Sufficient",
@@ -353,7 +353,7 @@ async function run() {
       name: "Precision Clay Sculpting & Beading Pliers Kit",
       category: "Studio Tools",
       stock: 15,
-      reorder: 5,
+      reorder: 10,
       unit: "kits",
       supplier: "PolyPastel Studio Imports",
       status: "Sufficient",
@@ -426,7 +426,7 @@ async function run() {
       color_design: "Rainbow Sorbet Clay & Resin",
       raw_material_sku: "MAT-102",
       stock_override: 5,
-      reorder_override: 8,
+      reorder_override: 10,
     },
     {
       org_name: BRANCHES[2],
@@ -506,10 +506,12 @@ async function run() {
     const cost = +(price * 0.44).toFixed(2)
     const nextStock =
       cfg.stock_override !== undefined ? cfg.stock_override : Number(p.stock)
-    const nextReorder =
+    const nextReorder = Math.max(
+      10,
       cfg.reorder_override !== undefined
         ? cfg.reorder_override
-        : Number(p.reorder_level || 10)
+        : Number(p.reorder_level || 10),
+    )
 
     await supabase
       .from("products")
@@ -567,8 +569,8 @@ async function run() {
       retail: 235,
       cost: 98,
       stock: 24,
-      reorder_level: 8,
-      min_stock: 8,
+      reorder_level: 10,
+      min_stock: 10,
       image: getProductBucketPublicUrl("charm-box.jpg"),
       badge: "Customizable",
       status: "Active",
@@ -592,8 +594,8 @@ async function run() {
       retail: 495,
       cost: 215,
       stock: 16,
-      reorder_level: 8,
-      min_stock: 8,
+      reorder_level: 10,
+      min_stock: 10,
       image: getProductBucketPublicUrl("bead-drawer.jpg"),
       badge: "Bestseller",
       status: "Active",

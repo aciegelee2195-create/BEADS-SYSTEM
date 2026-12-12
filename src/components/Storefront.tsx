@@ -1031,9 +1031,9 @@ export function Storefront({
                           <span className="product-badge bg-[#be185d] text-white">
                             All {product.stock} in your bag
                           </span>
-                        ) : remainingForMe <= 5 ? (
+                        ) : remainingForMe <= Math.max(10, product.reorder_level || 10) ? (
                           <span className="product-badge border-rose-200 bg-rose-50/95 text-rose-600">
-                            ● Only {remainingForMe} left!
+                            ● Low stock: {remainingForMe} left!
                           </span>
                         ) : (
                           <span className="product-badge">
