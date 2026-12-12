@@ -65,90 +65,211 @@ function normalizeOrgName(raw) {
 }
 
 // ============================================================================
-// Private Supabase Storage JSON Store for Suppliers Directory
+// Suppliers Store (`public.suppliers` PostgreSQL Table + Storage Fallback)
 // ============================================================================
 const DATA_BUCKET = "minilikha-data"
-const SUPPLIERS_OBJECT = "suppliers.json"
+const SUPPLIERS_OBJECT = "suppliers-v2.json"
 let suppliersCache = null
 let dataBucketEnsured = false
+let suppliersTableReady = false
 
 const DEFAULT_SUPPLIERS = [
   {
-    id: "sup-manila-bead",
+    id: "11111111-1111-4111-8111-111111111001",
     code: "SUP-001",
     name: "Manila Miyuki & Glass Bead Co.",
     contact_person: "Clarisse Tan",
     email: "orders@manilabeadco.ph",
-    phone: "09178204411",
-    address: "Quiapo Craft District, Manila",
+    phone: "(0917) 820-4411",
+    address: "418 Villalobos St., Quiapo Craft District, Manila",
+    platform_link: "https://www.manilabeadco.ph",
+    material_focus:
+      "Japanese Glass Seed Beads, 18K Gold Lobster Clasps, Elastic Cord",
+    materials_supplied:
+      "Japanese Glass Seed Beads, 18K Gold Lobster Clasps, Elastic Cord",
+    payment_terms: "Bank Transfer / GCash / COD",
     org_name: "MiniLikha Main Studio (QC)",
-    materials_supplied: "Japanese Glass Seed Beads, Elastic Cord, Gold Clasps",
     lead_time_days: 3,
     status: "Active",
-    notes: "Primary supplier for Miyuki 11/0 & 8/0 glass seed beads and clasps.",
+    notes:
+      "Primary wholesale supplier for Miyuki 11/0 & 8/0 glass seed beads and gold-plated findings.",
     created_at: "2023-01-15T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
   },
   {
-    id: "sup-terracraft",
+    id: "11111111-1111-4111-8111-111111111002",
     code: "SUP-002",
     name: "TerraCraft Clay & Kiln Supplies PH",
     contact_person: "Marco Villanueva",
     email: "supply@terracraftph.com",
-    phone: "09189331024",
-    address: "Marikina Artisan Park, Metro Manila",
+    phone: "(0918) 933-1024",
+    address: "82 Shoe Ave., Sta. Elena, Marikina City",
+    platform_link: "https://www.terracraftph.com",
+    material_focus:
+      "Terracotta Clay Blocks, Matte Air-Dry Clay, Satin Glaze & UV Sealers",
+    materials_supplied:
+      "Terracotta Clay Blocks, Matte Air-Dry Clay, Satin Glaze & UV Sealers",
+    payment_terms: "Bank Transfer / GCash (50% deposit on bulk clay blocks)",
     org_name: "MiniLikha Main Studio (QC)",
-    materials_supplied: "Terracotta Clay, Air-Dry Clay, Satin Glaze & Sealers",
     lead_time_days: 4,
     status: "Active",
-    notes: "Artisan-grade terracotta and air-dry clay blocks for hand-sculpted charms.",
+    notes:
+      "Artisan-grade terracotta and air-dry sculpting clay blocks for handcrafted bead charms.",
     created_at: "2023-02-10T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
   },
   {
-    id: "sup-polypastel",
+    id: "11111111-1111-4111-8111-111111111003",
     code: "SUP-003",
     name: "PolyPastel Studio Imports",
     contact_person: "Hannah Soriano",
     email: "hello@polypastel.ph",
-    phone: "09175540982",
-    address: "Kapitolyo, Pasig City",
+    phone: "(0917) 554-0982",
+    address: "29 East Capitol Drive, Kapitolyo, Pasig City",
+    platform_link: "https://www.polypastel.ph",
+    material_focus:
+      "Polymer Clay Conditioning Bars, Pastel Acrylic Flower Beads, Sculpting Tools",
+    materials_supplied:
+      "Polymer Clay Conditioning Bars, Pastel Acrylic Flower Beads, Sculpting Tools",
+    payment_terms: "GCash / Bank Transfer / COD",
     org_name: "MiniLikha Pasig Craft Hub",
-    materials_supplied: "Polymer Clay Bars, Acrylic Flower Beads, Sculpting Tools",
     lead_time_days: 2,
     status: "Active",
-    notes: "Supplies pastel polymer clay condition bars and floral resin accents.",
+    notes:
+      "Supplies pastel polymer clay bars, alphabet beads, and floral resin accents.",
     created_at: "2023-04-05T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
   },
   {
-    id: "sup-luxepearl",
+    id: "11111111-1111-4111-8111-111111111004",
     code: "SUP-004",
-    name: "LuxePearl & Crystal Palawan",
-    contact_person: "Patricia Mendoza",
-    email: "wholesale@luxepearl.ph",
-    phone: "09208114590",
-    address: "Puerto Princesa / Makati Showroom",
-    org_name: "MiniLikha Makati Pop-Up",
-    materials_supplied: "Freshwater Pearls, Rose Quartz & Natural Crystal Beads",
-    lead_time_days: 5,
+    name: "Tintin Bazar",
+    contact_person: "Wholesale Sales & RFQ Desk",
+    email: "sales@tintinbazar.com",
+    phone: "(0917) 192-2329",
+    address: "704 Sto. Cristo St., San Nicolas, Manila",
+    platform_link: "https://www.tintinbazar.com",
+    material_focus:
+      "Craft Glue, Jewelry Adhesives, Beading Cord & Studio Findings",
+    materials_supplied:
+      "Craft Glue, Jewelry Adhesives, Beading Cord & Studio Findings",
+    payment_terms:
+      "Bank Transfer / GCash / Cash upon pickup or prior to provincial shipping",
+    org_name: "MiniLikha Main Studio (QC)",
+    lead_time_days: 6,
     status: "Active",
-    notes: "Ethically sourced freshwater baroque pearls and genuine rose quartz.",
-    created_at: "2023-06-20T08:00:00.000Z",
+    notes:
+      "San Nicolas wholesale craft adhesive, cord, and beadwork hardware supplier.",
+    created_at: "2023-05-18T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
   },
   {
-    id: "sup-packbloom",
+    id: "11111111-1111-4111-8111-111111111005",
     code: "SUP-005",
     name: "BloomPack Eco Studio Packaging",
     contact_person: "Jerome Bautista",
     email: "sales@bloompack.ph",
-    phone: "09173098821",
-    address: "Cubao, Quezon City",
-    org_name: "MiniLikha Pasig Craft Hub",
-    materials_supplied: "Organza Pouches, Velvet Gift Boxes, Care Cards",
+    phone: "(0917) 309-8821",
+    address: "145 P. Tuazon Blvd., Cubao, Quezon City",
+    platform_link: "https://www.bloompack.ph",
+    material_focus:
+      "Blush Organza Pouches, Glassine Bags, Foil Care Cards & Velvet Boxes",
+    materials_supplied:
+      "Blush Organza Pouches, Glassine Bags, Foil Care Cards & Velvet Boxes",
+    payment_terms: "GCash / Bank Transfer (Net 15 for studio orders)",
+    org_name: "MiniLikha Makati Pop-Up",
     lead_time_days: 3,
     status: "Active",
-    notes: "Custom pink glassine & organza jewelry pouches for retail orders.",
+    notes:
+      "Custom pink glassine, velvet gift boxes, and organza pouches for MiniLikha retail orders.",
     created_at: "2024-01-12T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
+  },
+  {
+    id: "ee01aa5c-0d5b-47e4-a621-733643b457a8",
+    code: "SUP-006",
+    name: "SparkleCharm Craft Findings",
+    contact_person: "Alyssa Bautista",
+    email: "accessories.supplier@minilikha.ph",
+    phone: "(0919) 642-1180",
+    address: "Poblacion District, Davao City",
+    platform_link: "https://sparklecharm.minilikha.ph",
+    material_focus:
+      "Glitter, Keychains, Decorative Accessories & Swivel Clasps",
+    materials_supplied:
+      "Glitter, Keychains, Decorative Accessories & Swivel Clasps",
+    payment_terms: "GCash / COD",
+    org_name: "MiniLikha Pasig Craft Hub",
+    lead_time_days: 2,
+    status: "Active",
+    notes:
+      "Keychain clasps, glitter resin charms, and decorative beadwork findings.",
+    created_at: "2024-03-09T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111007",
+    code: "SUP-007",
+    name: "LuxePearl & Crystal Palawan",
+    contact_person: "Patricia Mendoza",
+    email: "wholesale@luxepearl.ph",
+    phone: "(0920) 811-4590",
+    address: "Rizal Ave., Puerto Princesa / Makati Showroom",
+    platform_link: "https://www.luxepearl.ph",
+    material_focus:
+      "Freshwater Baroque Pearls, Natural Rose Quartz & Crystal Gemstone Beads",
+    materials_supplied:
+      "Freshwater Baroque Pearls, Natural Rose Quartz & Crystal Gemstone Beads",
+    payment_terms: "Bank Transfer (BPI / BDO) / GCash",
+    org_name: "MiniLikha Makati Pop-Up",
+    lead_time_days: 5,
+    status: "Active",
+    notes:
+      "Ethically sourced Palawan freshwater pearls and natural 6mm rose quartz gemstone strands.",
+    created_at: "2023-06-20T08:00:00.000Z",
+    updated_at: "2026-12-12T06:16:00.000Z",
   },
 ]
+
+function normalizeSupplierRow(row) {
+  const focus = String(
+    row.material_focus || row.materials_supplied || "",
+  ).trim()
+  return {
+    id: String(row.id),
+    code: String(row.code || row.supplier_code || "").trim(),
+    name: String(row.name || "").trim(),
+    contact_person: String(row.contact_person || "").trim(),
+    email: String(row.email || "").trim(),
+    phone: String(row.phone || "").trim(),
+    address: String(row.address || "").trim(),
+    platform_link: String(row.platform_link || row.website || "").trim(),
+    material_focus: focus,
+    materials_supplied: focus,
+    payment_terms: String(
+      row.payment_terms || "GCash / Bank Transfer / COD",
+    ).trim(),
+    org_name: normalizeOrgName(row.org_name),
+    lead_time_days: Math.max(
+      1,
+      Number(row.lead_time_days ?? row.lead_time ?? 3),
+    ),
+    status: row.status === "On Hold" ? "On Hold" : "Active",
+    notes: String(row.notes || "").trim(),
+    created_at: row.created_at || new Date().toISOString(),
+    updated_at: row.updated_at || row.created_at || new Date().toISOString(),
+  }
+}
+
+async function isSuppliersTableReady() {
+  if (suppliersTableReady) return true
+  const { error } = await supabase.from("suppliers").select("id").limit(1)
+  if (!error) {
+    suppliersTableReady = true
+    return true
+  }
+  return false
+}
 
 async function ensureDataBucket() {
   if (dataBucketEnsured) return
@@ -161,6 +282,42 @@ async function ensureDataBucket() {
 }
 
 async function loadSuppliers() {
+  if (await isSuppliersTableReady()) {
+    const { data, error } = await supabase
+      .from("suppliers")
+      .select("*")
+      .order("code", { ascending: true })
+    if (!error && data && data.length > 0) {
+      return data.map(normalizeSupplierRow)
+    }
+    if (!error && (!data || data.length === 0)) {
+      const toSeed = DEFAULT_SUPPLIERS.map((s) => ({
+        code: s.code,
+        supplier_code: s.code,
+        org_name: s.org_name,
+        name: s.name,
+        contact_person: s.contact_person,
+        email: s.email,
+        phone: s.phone,
+        address: s.address,
+        platform_link: s.platform_link,
+        website: s.platform_link,
+        material_focus: s.material_focus,
+        materials_supplied: s.material_focus,
+        payment_terms: s.payment_terms,
+        lead_time_days: s.lead_time_days,
+        lead_time: s.lead_time_days,
+        status: s.status,
+        notes: s.notes,
+      }))
+      const { data: seeded } = await supabase
+        .from("suppliers")
+        .upsert(toSeed, { onConflict: "name" })
+        .select("*")
+      if (seeded?.length) return seeded.map(normalizeSupplierRow)
+    }
+  }
+
   if (suppliersCache) return suppliersCache
   try {
     await ensureDataBucket()
@@ -171,23 +328,23 @@ async function loadSuppliers() {
       const text = await data.text()
       const parsed = JSON.parse(text)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        suppliersCache = parsed
+        suppliersCache = parsed.map(normalizeSupplierRow)
         return suppliersCache
       }
     }
   } catch {
     // initialize default suppliers below
   }
-  suppliersCache = [...DEFAULT_SUPPLIERS]
+  suppliersCache = DEFAULT_SUPPLIERS.map(normalizeSupplierRow)
   await saveSuppliers(suppliersCache)
   return suppliersCache
 }
 
 async function saveSuppliers(list) {
-  suppliersCache = list
+  suppliersCache = list.map(normalizeSupplierRow)
   try {
     await ensureDataBucket()
-    const buf = Buffer.from(JSON.stringify(list, null, 2), "utf8")
+    const buf = Buffer.from(JSON.stringify(suppliersCache, null, 2), "utf8")
     await supabase.storage.from(DATA_BUCKET).upload(SUPPLIERS_OBJECT, buf, {
       contentType: "application/json",
       upsert: true,
@@ -1661,7 +1818,7 @@ app.delete(
 )
 
 // ============================================================================
-// Suppliers Directory (`/api/suppliers`, synced with `materials.supplier`)
+// Suppliers Directory (`/api/suppliers`, backed by `public.suppliers` + `materials.supplier`)
 // ============================================================================
 app.get("/api/suppliers", requireAuth, requireAdmin, async (_req, res) => {
   try {
@@ -1675,8 +1832,7 @@ app.get("/api/suppliers", requireAuth, requireAdmin, async (_req, res) => {
       if (s) countMap.set(s, (countMap.get(s) || 0) + 1)
     }
     const enriched = suppliers.map((sup) => ({
-      ...sup,
-      org_name: normalizeOrgName(sup.org_name),
+      ...normalizeSupplierRow(sup),
       linked_materials_count: countMap.get(sup.name) || 0,
     }))
     res.json({ suppliers: enriched })
@@ -1694,8 +1850,11 @@ app.post("/api/suppliers", requireAuth, requireAdmin, async (req, res) => {
       email = "",
       phone = "",
       address = "",
-      org_name = STUDIO_BRANCHES[0],
+      platform_link = "",
+      material_focus = "",
       materials_supplied = "",
+      payment_terms = "GCash / Bank Transfer / COD",
+      org_name = STUDIO_BRANCHES[0],
       lead_time_days = 3,
       status = "Active",
       notes = "",
@@ -1703,26 +1862,66 @@ app.post("/api/suppliers", requireAuth, requireAdmin, async (req, res) => {
     if (!name?.trim()) {
       return res.status(400).json({ error: "Supplier name is required." })
     }
+    const focus = String(material_focus || materials_supplied || "").trim()
     const list = await loadSuppliers()
-    const created = {
-      id: `sup-${crypto.randomUUID().slice(0, 8)}`,
-      code:
-        code?.trim() ||
-        `SUP-${String(list.length + 1).padStart(3, "0")}`,
+    const finalCode =
+      code?.trim() || `SUP-${String(list.length + 1).padStart(3, "0")}`
+    const numericLead = Math.max(1, Number(lead_time_days) || 3)
+    const cleanStatus = status === "On Hold" ? "On Hold" : "Active"
+
+    if (await isSuppliersTableReady()) {
+      const { data: dbCreated, error } = await supabase
+        .from("suppliers")
+        .insert({
+          code: finalCode,
+          supplier_code: finalCode,
+          org_name: normalizeOrgName(org_name),
+          name: name.trim(),
+          contact_person: contact_person.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          platform_link: platform_link.trim(),
+          website: platform_link.trim(),
+          material_focus: focus,
+          materials_supplied: focus,
+          payment_terms: payment_terms.trim(),
+          lead_time_days: numericLead,
+          lead_time: numericLead,
+          status: cleanStatus,
+          notes: notes.trim(),
+        })
+        .select("*")
+        .single()
+      if (error) throw error
+      return res.status(201).json({
+        supplier: {
+          ...normalizeSupplierRow(dbCreated),
+          linked_materials_count: 0,
+        },
+      })
+    }
+
+    const created = normalizeSupplierRow({
+      id: crypto.randomUUID(),
+      code: finalCode,
       name: name.trim(),
       contact_person: contact_person.trim(),
       email: email.trim(),
       phone: phone.trim(),
       address: address.trim(),
+      platform_link: platform_link.trim(),
+      material_focus: focus,
+      materials_supplied: focus,
+      payment_terms: payment_terms.trim(),
       org_name: normalizeOrgName(org_name),
-      materials_supplied: materials_supplied.trim(),
-      lead_time_days: Math.max(1, Number(lead_time_days) || 3),
-      status: status === "On Hold" ? "On Hold" : "Active",
+      lead_time_days: numericLead,
+      status: cleanStatus,
       notes: notes.trim(),
       created_at: new Date().toISOString(),
-    }
-    const next = [...list, created]
-    await saveSuppliers(next)
+      updated_at: new Date().toISOString(),
+    })
+    await saveSuppliers([...list, created])
     res.status(201).json({ supplier: { ...created, linked_materials_count: 0 } })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to add supplier." })
@@ -1731,6 +1930,86 @@ app.post("/api/suppliers", requireAuth, requireAdmin, async (req, res) => {
 
 app.put("/api/suppliers/:id", requireAuth, requireAdmin, async (req, res) => {
   try {
+    const focusInput =
+      req.body?.material_focus !== undefined
+        ? req.body.material_focus
+        : req.body?.materials_supplied
+
+    if (await isSuppliersTableReady()) {
+      const { data: prev } = await supabase
+        .from("suppliers")
+        .select("*")
+        .eq("id", req.params.id)
+        .maybeSingle()
+      if (!prev) {
+        return res.status(404).json({ error: "Supplier not found." })
+      }
+      const nextName = req.body?.name?.trim() || prev.name
+      const nextCode = req.body?.code?.trim() || prev.code
+      const nextLink =
+        req.body?.platform_link !== undefined
+          ? req.body.platform_link.trim()
+          : prev.platform_link
+      const nextFocus =
+        focusInput !== undefined
+          ? String(focusInput).trim()
+          : prev.material_focus || prev.materials_supplied
+      const nextLead =
+        req.body?.lead_time_days !== undefined
+          ? Math.max(1, Number(req.body.lead_time_days) || 3)
+          : Number(prev.lead_time_days || 3)
+
+      const { data: dbUpdated, error } = await supabase
+        .from("suppliers")
+        .update({
+          code: nextCode,
+          supplier_code: nextCode,
+          name: nextName,
+          contact_person:
+            req.body?.contact_person !== undefined
+              ? req.body.contact_person.trim()
+              : prev.contact_person,
+          email:
+            req.body?.email !== undefined ? req.body.email.trim() : prev.email,
+          phone:
+            req.body?.phone !== undefined ? req.body.phone.trim() : prev.phone,
+          address:
+            req.body?.address !== undefined
+              ? req.body.address.trim()
+              : prev.address,
+          platform_link: nextLink,
+          website: nextLink,
+          material_focus: nextFocus,
+          materials_supplied: nextFocus,
+          payment_terms:
+            req.body?.payment_terms !== undefined
+              ? req.body.payment_terms.trim()
+              : prev.payment_terms,
+          org_name:
+            req.body?.org_name !== undefined
+              ? normalizeOrgName(req.body.org_name)
+              : normalizeOrgName(prev.org_name),
+          lead_time_days: nextLead,
+          lead_time: nextLead,
+          status: req.body?.status === "On Hold" ? "On Hold" : "Active",
+          notes:
+            req.body?.notes !== undefined ? req.body.notes.trim() : prev.notes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", req.params.id)
+        .select("*")
+        .single()
+      if (error) throw error
+
+      if (nextName !== prev.name) {
+        await supabase
+          .from("materials")
+          .update({ supplier: nextName })
+          .eq("supplier", prev.name)
+      }
+      return res.json({ supplier: normalizeSupplierRow(dbUpdated) })
+    }
+
     const list = await loadSuppliers()
     const idx = list.findIndex((s) => s.id === req.params.id)
     if (idx === -1) {
@@ -1738,7 +2017,11 @@ app.put("/api/suppliers/:id", requireAuth, requireAdmin, async (req, res) => {
     }
     const prev = list[idx]
     const nextName = req.body?.name?.trim() || prev.name
-    const updated = {
+    const nextFocus =
+      focusInput !== undefined
+        ? String(focusInput).trim()
+        : prev.material_focus || prev.materials_supplied
+    const updated = normalizeSupplierRow({
       ...prev,
       code: req.body?.code?.trim() || prev.code,
       name: nextName,
@@ -1754,14 +2037,20 @@ app.put("/api/suppliers/:id", requireAuth, requireAdmin, async (req, res) => {
         req.body?.address !== undefined
           ? req.body.address.trim()
           : prev.address,
+      platform_link:
+        req.body?.platform_link !== undefined
+          ? req.body.platform_link.trim()
+          : prev.platform_link,
+      material_focus: nextFocus,
+      materials_supplied: nextFocus,
+      payment_terms:
+        req.body?.payment_terms !== undefined
+          ? req.body.payment_terms.trim()
+          : prev.payment_terms,
       org_name:
         req.body?.org_name !== undefined
           ? normalizeOrgName(req.body.org_name)
           : normalizeOrgName(prev.org_name),
-      materials_supplied:
-        req.body?.materials_supplied !== undefined
-          ? req.body.materials_supplied.trim()
-          : prev.materials_supplied,
       lead_time_days:
         req.body?.lead_time_days !== undefined
           ? Math.max(1, Number(req.body.lead_time_days) || 3)
@@ -1769,7 +2058,8 @@ app.put("/api/suppliers/:id", requireAuth, requireAdmin, async (req, res) => {
       status: req.body?.status === "On Hold" ? "On Hold" : "Active",
       notes:
         req.body?.notes !== undefined ? req.body.notes.trim() : prev.notes,
-    }
+      updated_at: new Date().toISOString(),
+    })
     const nextList = [...list]
     nextList[idx] = updated
     await saveSuppliers(nextList)
@@ -1793,6 +2083,15 @@ app.delete(
   requireOwnerAdmin,
   async (req, res) => {
     try {
+      if (await isSuppliersTableReady()) {
+        const { error } = await supabase
+          .from("suppliers")
+          .delete()
+          .eq("id", req.params.id)
+        if (error) throw error
+        return res.json({ deleted: true })
+      }
+
       const list = await loadSuppliers()
       const next = list.filter((s) => s.id !== req.params.id)
       if (next.length === list.length) {

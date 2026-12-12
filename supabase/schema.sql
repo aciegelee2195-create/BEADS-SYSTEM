@@ -96,3 +96,26 @@ CREATE TABLE IF NOT EXISTS order_items (
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(order_status);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT NOT NULL DEFAULT '',
+  supplier_code TEXT NOT NULL DEFAULT '',
+  org_name TEXT NOT NULL DEFAULT 'Bead Charms',
+  name TEXT NOT NULL UNIQUE,
+  contact_person TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  platform_link TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',
+  material_focus TEXT NOT NULL DEFAULT '',
+  materials_supplied TEXT NOT NULL DEFAULT '',
+  payment_terms TEXT NOT NULL DEFAULT 'GCash / Bank Transfer / COD',
+  lead_time_days INTEGER NOT NULL DEFAULT 3,
+  lead_time INTEGER NOT NULL DEFAULT 3,
+  status TEXT NOT NULL DEFAULT 'Active',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

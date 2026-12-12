@@ -117,13 +117,17 @@ export type Supplier = {
   email: string
   phone: string
   address: string
-  org_name: string
+  platform_link: string
+  material_focus: string
   materials_supplied: string
+  payment_terms: string
+  org_name: string
   lead_time_days: number
   status: "Active" | "On Hold"
   notes?: string
   linked_materials_count?: number
   created_at: string
+  updated_at?: string
 }
 
 export type LiveStockEvent = {

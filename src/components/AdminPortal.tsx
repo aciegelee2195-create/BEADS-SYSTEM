@@ -194,6 +194,9 @@ export function AdminPortal({
   // Supplier modal & filters
   const [supplierModalOpen, setSupplierModalOpen] = useState(false)
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null)
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(
+    null,
+  )
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [supplierQuery, setSupplierQuery] = useState("")
 
@@ -716,6 +719,9 @@ export function AdminPortal({
   const handleSaveSupplier = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const materialFocus = String(
+      form.get("material_focus") || form.get("materials_supplied") || "",
+    ).trim()
     const payload: Partial<Supplier> = {
       code: String(form.get("code") || "").trim(),
       name: String(form.get("name") || "").trim(),
@@ -723,8 +729,13 @@ export function AdminPortal({
       email: String(form.get("email") || "").trim(),
       phone: String(form.get("phone") || "").trim(),
       address: String(form.get("address") || "").trim(),
+      platform_link: String(form.get("platform_link") || "").trim(),
+      material_focus: materialFocus,
+      materials_supplied: materialFocus,
+      payment_terms: String(
+        form.get("payment_terms") || "GCash / Bank Transfer / COD",
+      ).trim(),
       org_name: String(form.get("org_name") || STUDIO_BRANCHES[0]),
-      materials_supplied: String(form.get("materials_supplied") || "").trim(),
       lead_time_days: Number(form.get("lead_time_days") || 3),
       status:
         form.get("status") === "On Hold"
@@ -2387,7 +2398,7 @@ export function AdminPortal({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                    Verified Bead, Clay, Pearl &amp; Packaging Partners
+                    Verified Bead, Clay, Pearl &amp; Packaging Partners (`suppliers` Table)
                   </p>
                   <h1 className="text-2xl font-bold text-[#4a1936]">
                     Suppliers Directory
@@ -2397,9 +2408,51 @@ export function AdminPortal({
                   <input
                     value={supplierQuery}
                     onChange={(e) => setSupplierQuery(e.target.value)}
-                    placeholder="Search supplier, contact, clay..."
+                    placeholder="Search supplier, contact, material focus..."
                     className="form-input w-56"
                   />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const dateTag = new Date().toISOString().slice(0, 10)
+                      triggerCsvDownload(
+                        `minilikha-suppliers-directory-${dateTag}.csv`,
+                        [
+                          "Code",
+                          "Supplier Name",
+                          "Studio Branch",
+                          "Contact Person",
+                          "Email",
+                          "Phone",
+                          "Address",
+                          "Platform / Link",
+                          "Material Focus",
+                          "Payment Terms",
+                          "Lead Time (days)",
+                          "Status",
+                          "Notes",
+                        ],
+                        filteredSuppliers.map((s) => [
+                          s.code,
+                          s.name,
+                          s.org_name,
+                          s.contact_person,
+                          s.email,
+                          s.phone,
+                          s.address,
+                          s.platform_link || "",
+                          s.material_focus || s.materials_supplied,
+                          s.payment_terms || "",
+                          s.lead_time_days,
+                          s.status,
+                          s.notes || "",
+                        ]),
+                      )
+                    }}
+                    className="rounded-xl border border-[#f5bfd8] bg-white/85 px-3 py-2 text-xs font-bold text-[#be185d] hover:bg-[#fde7f3]"
+                  >
+                    Export Suppliers CSV
+                  </button>
                   <button
                     type="button"
                     className="primary-button"
@@ -2419,9 +2472,9 @@ export function AdminPortal({
                     <thead className="bg-[#fff5fa] text-[#9d5b7f]">
                       <tr>
                         <th className="table-cell">Code &amp; Supplier</th>
-                        <th className="table-cell">Contact Person</th>
-                        <th className="table-cell">Branch Served</th>
-                        <th className="table-cell">Materials Supplied</th>
+                        <th className="table-cell">Contact &amp; Platform</th>
+                        <th className="table-cell">Material Focus</th>
+                        <th className="table-cell">Payment Terms</th>
                         <th className="table-cell">Lead Time</th>
                         <th className="table-cell">Status</th>
                         <th className="table-cell">Actions</th>
@@ -2431,14 +2484,19 @@ export function AdminPortal({
                       {slicePage(filteredSuppliers, suppliersPage).map((s) => (
                         <tr key={s.id} className="hover:bg-[#fff8fc]">
                           <td className="table-cell">
-                            <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[10px] font-bold text-[#be185d]">
-                              {s.code}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[10px] font-bold text-[#be185d]">
+                                {s.code}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[#9d5b7f]">
+                                {s.org_name}
+                              </span>
+                            </div>
                             <div className="mt-1 font-bold text-[#4a1936]">
                               {s.name}
                             </div>
                             <div className="text-[11px] text-[#9d5b7f]">
-                              {s.address}
+                              {s.address || "—"}
                             </div>
                           </td>
                           <td className="table-cell">
@@ -2446,20 +2504,30 @@ export function AdminPortal({
                               {s.contact_person || "—"}
                             </div>
                             <div className="text-[11px] text-[#9d5b7f]">
-                              {s.phone} · {s.email}
+                              {s.phone || "—"} · {s.email || "—"}
                             </div>
-                          </td>
-                          <td className="table-cell font-semibold text-[#be185d]">
-                            {s.org_name}
+                            {s.platform_link && (
+                              <a
+                                href={s.platform_link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] font-semibold text-[#be185d] hover:underline"
+                              >
+                                {s.platform_link}
+                              </a>
+                            )}
                           </td>
                           <td className="table-cell max-w-xs">
-                            <div className="text-[#4a1936]">
-                              {s.materials_supplied}
+                            <div className="font-medium text-[#4a1936]">
+                              {s.material_focus || s.materials_supplied || "—"}
                             </div>
                             <div className="mt-0.5 text-[10px] font-bold text-[#ec4899]">
                               {s.linked_materials_count || 0} linked raw
                               material(s)
                             </div>
+                          </td>
+                          <td className="table-cell max-w-[190px] text-[#6b274e]">
+                            {s.payment_terms || "—"}
                           </td>
                           <td className="table-cell font-semibold text-[#6b274e]">
                             {s.lead_time_days} days
@@ -2476,7 +2544,14 @@ export function AdminPortal({
                             </span>
                           </td>
                           <td className="table-cell">
-                            <div className="flex gap-1.5">
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSupplier(s)}
+                                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#4a1936] ring-1 ring-[#f5bfd8] hover:bg-[#fff5fa]"
+                              >
+                                View Info
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -4932,7 +5007,7 @@ export function AdminPortal({
       )}
 
       {/* ====================================================================
-          MODAL 4: Add / Edit Supplier
+          MODAL 4: Add / Edit Supplier (Full Fields Matching Sync Schema)
           ==================================================================== */}
       {supplierModalOpen && (
         <div
@@ -4940,7 +5015,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/85 bg-white/92 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingSupplier ? "Edit Supplier" : "Add Craft & Bead Supplier"}
             </h2>
@@ -4961,13 +5036,13 @@ export function AdminPortal({
                     name="code"
                     className="form-input"
                     defaultValue={editingSupplier?.code || ""}
-                    placeholder="SUP-006"
+                    placeholder="SUP-008"
                   />
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
-                  Contact Person
+                  Contact Person *
                   <input
                     name="contact_person"
                     className="form-input"
@@ -4976,18 +5051,19 @@ export function AdminPortal({
                   />
                 </label>
                 <label className="form-label">
-                  Phone Number
+                  Phone Number *
                   <input
                     name="phone"
                     className="form-input"
                     defaultValue={editingSupplier?.phone || ""}
+                    placeholder="(0917) 192-2329"
                     required
                   />
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
-                  Email Address
+                  Email Address *
                   <input
                     name="email"
                     type="email"
@@ -5013,25 +5089,55 @@ export function AdminPortal({
                   </select>
                 </label>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="form-label">
+                  Address *
+                  <input
+                    name="address"
+                    className="form-input"
+                    defaultValue={editingSupplier?.address || ""}
+                    placeholder="704 Sto. Cristo St., San Nicolas, Manila"
+                    required
+                  />
+                </label>
+                <label className="form-label">
+                  Platform / Link
+                  <input
+                    name="platform_link"
+                    className="form-input"
+                    defaultValue={editingSupplier?.platform_link || ""}
+                    placeholder="https://www.tintinbazar.com"
+                  />
+                </label>
+              </div>
               <label className="form-label">
-                Warehouse / Showroom Address
+                Material Focus *
                 <input
-                  name="address"
+                  name="material_focus"
                   className="form-input"
-                  defaultValue={editingSupplier?.address || ""}
-                />
-              </label>
-              <label className="form-label">
-                Raw Materials Supplied
-                <input
-                  name="materials_supplied"
-                  className="form-input"
-                  defaultValue={editingSupplier?.materials_supplied || ""}
-                  placeholder="e.g. Terracotta Clay, Polymer Clay, Freshwater Pearls"
+                  defaultValue={
+                    editingSupplier?.material_focus ||
+                    editingSupplier?.materials_supplied ||
+                    ""
+                  }
+                  placeholder="e.g. Glitter, Keychains, Decorative Accessories, Clay, Glue"
                   required
                 />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="form-label sm:col-span-2">
+                  Payment Terms *
+                  <input
+                    name="payment_terms"
+                    className="form-input"
+                    defaultValue={
+                      editingSupplier?.payment_terms ||
+                      "Bank Transfer / GCash / COD"
+                    }
+                    placeholder="GCash / Bank Transfer / COD"
+                    required
+                  />
+                </label>
                 <label className="form-label">
                   Lead Time (Days)
                   <input
@@ -5042,6 +5148,8 @@ export function AdminPortal({
                     defaultValue={editingSupplier?.lead_time_days ?? 3}
                   />
                 </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
                 <label className="form-label">
                   Status
                   <select
@@ -5052,6 +5160,15 @@ export function AdminPortal({
                     <option value="Active">Active</option>
                     <option value="On Hold">On Hold</option>
                   </select>
+                </label>
+                <label className="form-label sm:col-span-2">
+                  Notes
+                  <input
+                    name="notes"
+                    className="form-input"
+                    defaultValue={editingSupplier?.notes || ""}
+                    placeholder="Wholesale minimum order & delivery notes..."
+                  />
                 </label>
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -5074,6 +5191,178 @@ export function AdminPortal({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Supplier Information Detail Card Modal (Matches Multi-Org Sync Card Layout) */}
+      {selectedSupplier && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/90 bg-white/95 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-[#4a1936]">
+                  {selectedSupplier.name}
+                </h2>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[#be185d]">
+                  {selectedSupplier.code || selectedSupplier.id}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-[#f5bfd8] bg-[#fff5fa] px-3 py-0.5 text-xs font-bold text-[#be185d]">
+                    Bead Charms · {selectedSupplier.org_name}
+                  </span>
+                  <span
+                    className={
+                      selectedSupplier.status === "Active"
+                        ? "product-status product-status-in-stock"
+                        : "product-status product-status-low-stock"
+                    }
+                  >
+                    {selectedSupplier.status}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close supplier details"
+                onClick={() => setSelectedSupplier(null)}
+                className="rounded-xl bg-[#fff5fa] px-3 py-1.5 text-sm font-bold text-[#6b274e] hover:bg-[#fde7f3]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Contact Person
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.contact_person || "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">Email</p>
+                <p className="mt-1 break-all text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.email || "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">Phone</p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.phone || "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Address
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.address || "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Platform / Link
+                </p>
+                {selectedSupplier.platform_link ? (
+                  <a
+                    href={selectedSupplier.platform_link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 block truncate text-sm font-semibold text-[#be185d] underline"
+                  >
+                    {selectedSupplier.platform_link}
+                  </a>
+                ) : (
+                  <p className="mt-1 text-sm font-semibold text-[#4a1936]">—</p>
+                )}
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Material Focus
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.material_focus ||
+                    selectedSupplier.materials_supplied ||
+                    "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Payment Terms
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.payment_terms || "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Lead Time (days)
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">
+                  {selectedSupplier.lead_time_days}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  External Source
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#4a1936]">bead</p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  External ID
+                </p>
+                <p className="mt-1 break-all text-xs font-semibold text-[#4a1936]">
+                  bead:supplier:{selectedSupplier.id}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Last Synced
+                </p>
+                <p className="mt-1 text-xs font-semibold text-[#4a1936]">
+                  {new Date(
+                    selectedSupplier.updated_at || selectedSupplier.created_at,
+                  ).toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+                <p className="text-[11px] font-semibold text-[#9d5b7f]">
+                  Created
+                </p>
+                <p className="mt-1 text-xs font-semibold text-[#4a1936]">
+                  {new Date(selectedSupplier.created_at).toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-2xl border border-[#fce4f1] bg-[#fffafd] p-3.5">
+              <p className="text-[11px] font-semibold text-[#9d5b7f]">Notes</p>
+              <p className="mt-1 text-sm text-[#4a1936]">
+                {selectedSupplier.notes || "—"}
+              </p>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const s = selectedSupplier
+                  setSelectedSupplier(null)
+                  setEditingSupplier(s)
+                  setSupplierModalOpen(true)
+                }}
+                className="primary-button"
+              >
+                Edit Supplier Info
+              </button>
+            </div>
           </div>
         </div>
       )}
