@@ -4600,8 +4600,8 @@ export function AdminPortal({
                 : "Add Customizable Product to Store"}
             </h2>
             <p className="mt-0.5 text-xs text-[#9d5b7f]">
-              Captures clay/bead material specs, dimensions, branch, and linked
-              raw material.
+              Captures bead material specs, dimensions, and linked raw
+              material.
             </p>
             <form onSubmit={handleSaveProduct} className="mt-4 space-y-3">
               <div className="rounded-xl border border-dashed border-[#f48fb8] bg-[#fff5fa] p-3.5">
