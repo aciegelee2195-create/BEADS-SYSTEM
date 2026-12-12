@@ -29,8 +29,11 @@ html {
 
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   color: var(--ink);
+  font-size: clamp(14px, 1vw + 10px, 16px);
+  line-height: 1.5;
   background:
     radial-gradient(circle at 12% 16%, rgba(244, 114, 182, 0.30), transparent 34rem),
     radial-gradient(circle at 88% 12%, rgba(251, 113, 133, 0.24), transparent 30rem),
@@ -151,7 +154,7 @@ button {
   grid-template-columns: 1.1fr 1.1fr 0.85fr;
 }
 
-.login-field-grid > div {
+.login-field-grid>div {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -237,13 +240,14 @@ button {
 
 /* Store header (Frosted Pink Glass) */
 .announcement {
-  padding: 8px 20px;
+  padding: 8px 14px;
   background: linear-gradient(90deg, #be185d 0%, #ec4899 50%, #be185d 100%);
   color: white;
   text-align: center;
-  font-size: 12px;
+  font-size: clamp(10px, 1.1vw, 12px);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
@@ -251,8 +255,8 @@ button {
   position: sticky;
   z-index: 20;
   top: 0;
-  height: 78px;
-  padding: 0 clamp(20px, 5vw, 72px);
+  height: clamp(64px, 7.5vw, 78px);
+  padding: 0 clamp(14px, 4vw, 64px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -271,7 +275,7 @@ button {
 .nav {
   display: flex;
   align-items: center;
-  gap: clamp(22px, 3vw, 40px);
+  gap: clamp(14px, 2vw, 30px);
   justify-self: start;
 }
 
@@ -281,8 +285,9 @@ button {
   border: 0;
   background: transparent;
   color: #5d1f43;
-  font-size: 14px;
+  font-size: clamp(13px, 1.15vw, 14px);
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -368,11 +373,11 @@ button {
 /* Store body */
 .hero {
   position: relative;
-  min-height: 650px;
-  padding: 58px max(5vw, 24px);
+  min-height: clamp(460px, 68vh, 640px);
+  padding: clamp(32px, 5vw, 58px) clamp(16px, 5vw, 56px);
   display: grid;
-  grid-template-columns: minmax(300px, 0.85fr) minmax(420px, 1.15fr);
-  gap: clamp(40px, 7vw, 110px);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(28px, 5vw, 96px);
   align-items: center;
   overflow: hidden;
   background:
@@ -429,28 +434,29 @@ button {
 .hero h1 {
   margin: 0;
   color: #4a1936;
-  font-size: clamp(62px, 7vw, 104px);
-  line-height: 0.88;
+  font-size: clamp(2.4rem, 6.4vw, 5.9rem);
+  line-height: 0.94;
 }
 
 .hero-text {
-  max-width: 470px;
-  margin: 30px 0;
+  max-width: 500px;
+  margin: clamp(16px, 2.8vw, 28px) 0;
   color: #7c385e;
-  font-size: 18px;
-  line-height: 1.7;
+  font-size: clamp(0.95rem, 1.3vw + 0.45rem, 1.125rem);
+  line-height: 1.65;
 }
 
 .hero-button {
-  min-height: 54px;
-  padding: 0 24px;
+  min-height: clamp(46px, 5vw, 54px);
+  padding: 0 clamp(18px, 3vw, 24px);
+  font-size: clamp(13px, 1.2vw, 15px);
   text-decoration: none;
 }
 
 .hero-image {
   position: relative;
   width: min(100%, 700px);
-  height: 530px;
+  height: clamp(260px, 40vw, 520px);
   border-radius: 48% 48% 16px 16px;
 }
 
@@ -517,24 +523,24 @@ button {
 .shop-section {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 105px max(5vw, 24px) 120px;
+  padding: clamp(48px, 7vw, 100px) clamp(16px, 4vw, 48px) clamp(56px, 8vw, 110px);
 }
 
 .section-heading {
   display: flex;
   align-items: end;
   justify-content: space-between;
-  gap: 30px;
+  gap: clamp(16px, 3vw, 30px);
 }
 
 .section-heading h2 {
   margin: 0;
   color: #4a1936;
-  font-size: clamp(42px, 5vw, 68px);
-  line-height: 1;
+  font-size: clamp(1.85rem, 4.4vw, 3.85rem);
+  line-height: 1.06;
 }
 
-.section-heading > p {
+.section-heading>p {
   max-width: 260px;
   margin: 0 0 5px;
   color: #8f4c70;
@@ -604,7 +610,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 500ms cubic-bezier(.2,.7,.2,1);
+  transition: transform 500ms cubic-bezier(.2, .7, .2, 1);
 }
 
 .product-card:hover .product-image img {
@@ -679,14 +685,15 @@ button {
   margin: 0;
   color: #4a1936;
   font-family: Georgia, serif;
-  font-size: 20px;
+  font-size: clamp(1rem, 1.5vw + 0.35rem, 1.25rem);
+  line-height: 1.25;
   font-weight: 400;
 }
 
 .product-info strong {
   color: #be185d;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: clamp(13px, 1.1vw, 14px);
 }
 
 .empty-results {
@@ -752,10 +759,10 @@ button {
 }
 
 .store-guide {
-  padding: 100px max(5vw, 24px);
+  padding: clamp(52px, 7vw, 96px) clamp(16px, 5vw, 56px);
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(360px, 1.15fr);
-  gap: clamp(50px, 8vw, 130px);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(32px, 6vw, 110px);
   background: rgba(255, 242, 249, 0.66);
   backdrop-filter: blur(16px);
   border-top: 1px solid rgba(255, 255, 255, 0.8);
@@ -766,32 +773,33 @@ button {
   margin: 0;
   color: #4a1936;
   font-family: Georgia, serif;
-  font-size: clamp(40px, 5vw, 65px);
+  font-size: clamp(1.85rem, 4.2vw, 3.6rem);
   font-weight: 400;
   letter-spacing: -0.04em;
-  line-height: 1;
+  line-height: 1.06;
 }
 
 .faq-list details {
-  padding: 21px 0;
+  padding: clamp(14px, 2vw, 20px) 0;
   border-bottom: 1px solid rgba(244, 174, 208, 0.65);
 }
 
 .faq-list summary {
   color: #5d1f43;
+  font-size: clamp(14px, 1.2vw, 16px);
   font-weight: 700;
   cursor: pointer;
 }
 
 .faq-list p {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: #7c385e;
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: clamp(13px, 1.1vw, 14px);
+  line-height: 1.65;
 }
 
 .customer-note {
-  padding: 88px 24px;
+  padding: clamp(52px, 7vw, 88px) clamp(18px, 4vw, 32px);
   background: linear-gradient(135deg, rgba(249, 168, 212, 0.72), rgba(251, 207, 232, 0.82));
   backdrop-filter: blur(14px);
   border-top: 1px solid rgba(255, 255, 255, 0.8);
@@ -801,11 +809,11 @@ button {
 
 .customer-note p {
   max-width: 800px;
-  margin: 0 auto 16px;
+  margin: 0 auto 12px;
   font-family: Georgia, serif;
-  font-size: clamp(35px, 5vw, 60px);
+  font-size: clamp(1.45rem, 4vw, 3.25rem);
   font-style: italic;
-  line-height: 1.05;
+  line-height: 1.18;
 }
 
 .customer-note span {
@@ -828,13 +836,13 @@ footer .brand {
   filter: brightness(1.35);
 }
 
-footer > p {
+footer>p {
   margin: 15px 0 30px;
   font-family: Georgia, serif;
   font-size: 20px;
 }
 
-footer > div {
+footer>div {
   display: flex;
   gap: 30px;
 }
@@ -886,11 +894,13 @@ footer small {
 }
 
 @keyframes slide-in {
-  from { transform: translateX(100%); }
+  from {
+    transform: translateX(100%);
+  }
 }
 
 .cart-heading {
-  padding: 28px 28px 21px;
+  padding: clamp(18px, 3.5vw, 26px) clamp(18px, 4vw, 28px) clamp(14px, 2.5vw, 20px);
   display: flex;
   align-items: start;
   justify-content: space-between;
@@ -904,7 +914,7 @@ footer small {
 .cart-heading h2 {
   margin: 0;
   font-family: Georgia, serif;
-  font-size: 31px;
+  font-size: clamp(22px, 3.5vw, 30px);
   font-weight: 400;
 }
 
@@ -922,7 +932,7 @@ footer small {
   border-bottom: 1px solid rgba(244, 174, 208, 0.45);
 }
 
-.cart-item > img {
+.cart-item>img {
   width: 82px;
   height: 92px;
   border-radius: 12px;
@@ -942,7 +952,7 @@ footer small {
   font-size: 12px;
 }
 
-.cart-item > strong {
+.cart-item>strong {
   margin-top: 4px;
   font-size: 13px;
 }
@@ -981,7 +991,7 @@ footer small {
   backdrop-filter: blur(14px);
 }
 
-.cart-summary > div {
+.cart-summary>div {
   display: flex;
   justify-content: space-between;
   font-size: 18px;
@@ -1004,7 +1014,7 @@ footer small {
   text-align: center;
 }
 
-.empty-cart > div {
+.empty-cart>div {
   width: 74px;
   height: 74px;
   margin: 0 auto 20px;
@@ -1077,7 +1087,7 @@ footer small {
   font-weight: 400;
 }
 
-.account-content > p {
+.account-content>p {
   margin: 0;
   color: #9d5b7f;
   font-size: 13px;
@@ -1095,7 +1105,7 @@ footer small {
 }
 
 .account-content button,
-.checkout-dialog form > button {
+.checkout-dialog form>button {
   width: 100%;
   min-height: 50px;
 }
@@ -1131,7 +1141,7 @@ footer small {
 }
 
 .checkout-heading {
-  padding: 25px 28px 18px;
+  padding: clamp(16px, 3vw, 24px) clamp(18px, 4vw, 28px) clamp(12px, 2.5vw, 18px);
   display: flex;
   align-items: start;
   justify-content: space-between;
@@ -1145,13 +1155,14 @@ footer small {
 .checkout-heading h2 {
   margin: 0;
   font-family: Georgia, serif;
-  font-size: 31px;
+  font-size: clamp(21px, 3.5vw, 29px);
+  line-height: 1.15;
   font-weight: 400;
 }
 
 .checkout-dialog form,
 .checkout-review {
-  padding: 24px 28px 28px;
+  padding: clamp(16px, 3vw, 24px) clamp(18px, 4vw, 28px) clamp(20px, 3.5vw, 28px);
   display: flex;
   flex-direction: column;
 }
@@ -1195,7 +1206,7 @@ footer small {
   gap: 12px;
 }
 
-.checkout-field-row > div {
+.checkout-field-row>div {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1237,7 +1248,7 @@ footer small {
   accent-color: var(--berry-dark);
 }
 
-.payment-options label > span {
+.payment-options label>span {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1258,7 +1269,7 @@ footer small {
   font-size: 17px;
 }
 
-.checkout-total > div {
+.checkout-total>div {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1269,7 +1280,7 @@ footer small {
   font-size: 11px;
 }
 
-.checkout-review > button {
+.checkout-review>button {
   width: 100%;
   min-height: 50px;
 }
@@ -1343,14 +1354,14 @@ footer small {
 
 .receipt-paper {
   margin: 0 14px 14px;
-  padding: 40px;
+  padding: clamp(18px, 4vw, 38px);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.94);
   color: #4a1936;
 }
 
 .receipt-kicker {
-  margin: 25px 0 5px;
+  margin: clamp(14px, 3vw, 24px) 0 5px;
   color: #db2777;
   text-align: center;
   font-size: 11px;
@@ -1363,7 +1374,7 @@ footer small {
   margin: 0;
   text-align: center;
   font-family: Georgia, serif;
-  font-size: 30px;
+  font-size: clamp(22px, 3.6vw, 30px);
   font-weight: 400;
 }
 
@@ -1379,8 +1390,8 @@ footer small {
   font-size: 11px;
 }
 
-.receipt-lines > div,
-.receipt-summary > div {
+.receipt-lines>div,
+.receipt-summary>div {
   padding: 7px 0;
   display: flex;
   justify-content: space-between;
@@ -1454,10 +1465,20 @@ footer small {
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
-@media (max-width: 900px) {
+@media (hover: none) {
+  .product-image button {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1120px) {
   .site-header {
     grid-template-columns: 1fr auto 1fr;
     padding: 0 16px;
@@ -1470,17 +1491,18 @@ footer small {
 
   .nav {
     position: absolute;
-    top: 77px;
+    top: calc(clamp(64px, 7.5vw, 78px) - 1px);
     right: 0;
     left: 0;
-    padding: 24px;
+    padding: 20px 24px;
     display: none;
     flex-direction: column;
-    gap: 15px;
+    gap: 14px;
     align-items: stretch;
-    background: rgba(255, 248, 252, 0.94);
+    border-bottom: 1px solid rgba(244, 174, 208, 0.65);
+    background: rgba(255, 248, 252, 0.96);
     backdrop-filter: blur(20px);
-    box-shadow: 0 18px 30px rgba(131, 24, 67, 0.12);
+    box-shadow: 0 18px 30px rgba(131, 24, 67, 0.14);
   }
 
   .nav--open {
@@ -1490,11 +1512,14 @@ footer small {
   .nav a,
   .nav button {
     text-align: left;
+    font-size: 15px;
   }
+}
 
+@media (max-width: 900px) {
   .hero {
     min-height: 0;
-    padding: 70px 7vw 85px;
+    padding: 48px clamp(16px, 6vw, 48px) 60px;
     grid-template-columns: 1fr;
   }
 
@@ -1504,9 +1529,9 @@ footer small {
   }
 
   .hero-image {
-    width: calc(100% - 15px);
-    max-width: 700px;
-    height: 480px;
+    width: calc(100% - 12px);
+    max-width: 680px;
+    height: clamp(240px, 56vw, 440px);
   }
 
   .hero-squiggle {
@@ -1527,7 +1552,7 @@ footer small {
 
   .store-guide {
     grid-template-columns: 1fr;
-    gap: 45px;
+    gap: 36px;
   }
 }
 
@@ -1616,37 +1641,37 @@ footer small {
   }
 
   .hero {
-    padding: 55px 24px 68px;
-    gap: 55px;
+    padding: 36px 16px 48px;
+    gap: 32px;
   }
 
   .hero h1 {
-    font-size: 59px;
+    font-size: clamp(2.15rem, 11vw, 3.25rem);
   }
 
   .hero-text {
-    margin: 24px 0;
-    font-size: 15px;
+    margin: 16px 0 20px;
+    font-size: 14.5px;
   }
 
   .hero-image {
-    height: 350px;
+    height: clamp(220px, 68vw, 340px);
     border-radius: 44% 44% 10px 10px;
   }
 
   .hero-sticker {
-    right: -10px;
-    bottom: -30px;
-    width: 96px;
-    height: 96px;
+    right: -4px;
+    bottom: -18px;
+    width: 82px;
+    height: 82px;
   }
 
   .hero-sticker strong {
-    font-size: 19px;
+    font-size: 16px;
   }
 
   .shop-section {
-    padding: 85px 20px;
+    padding: 44px 16px 56px;
   }
 
   .section-heading {
@@ -1654,21 +1679,21 @@ footer small {
   }
 
   .section-heading h2 {
-    font-size: 45px;
+    font-size: clamp(1.65rem, 8vw, 2.35rem);
   }
 
-  .section-heading > p {
-    margin-top: 15px;
+  .section-heading>p {
+    margin-top: 12px;
   }
 
   .category-tabs {
-    margin: 33px -20px 26px;
-    padding: 0 20px;
+    margin: 24px -16px 20px;
+    padding: 0 16px;
   }
 
   .product-grid {
     grid-template-columns: 1fr;
-    gap: 35px;
+    gap: 22px;
   }
 
   .product-image {
@@ -1713,7 +1738,7 @@ footer small {
     gap: 5px;
   }
 
-  footer > div {
+  footer>div {
     flex-direction: column;
     gap: 12px;
   }
@@ -1725,9 +1750,50 @@ footer small {
     padding-left: 20px;
   }
 
+  .admin-portal .form-input {
+    font-size: 16px;
+  }
+
+  .admin-portal .table-cell {
+    padding: 10px 12px;
+  }
+
+  .admin-portal .product-cell {
+    padding: 8px 10px;
+  }
+
+  .glass-pagination-bar {
+    padding: 10px 12px;
+  }
+
+  .glass-pink-pagination .page-item .page-link {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
   .toast {
     right: 16px;
     bottom: 16px;
+  }
+}
+
+@media (max-width: 390px) {
+  .brand--compact img {
+    width: 104px;
+  }
+
+  .cart-item {
+    grid-template-columns: 64px 1fr;
+    gap: 10px;
+  }
+
+  .cart-item>img {
+    width: 64px;
+    height: 74px;
+  }
+
+  .cart-item>strong {
+    grid-column: 2;
   }
 }
 
@@ -1764,7 +1830,7 @@ footer small {
     display: none !important;
   }
 
-  .admin-portal > div {
+  .admin-portal>div {
     padding-left: 0 !important;
   }
 }
@@ -1875,8 +1941,7 @@ footer small {
 }
 
 .admin-portal .nav-icon-active {
-  filter: brightness(0) saturate(100%) invert(24%) sepia(87%) saturate(3741%)
-    hue-rotate(318deg) brightness(91%) contrast(94%);
+  filter: brightness(0) saturate(100%) invert(24%) sepia(87%) saturate(3741%) hue-rotate(318deg) brightness(91%) contrast(94%);
 }
 
 .admin-portal .nav-icon-inactive {

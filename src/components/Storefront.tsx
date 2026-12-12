@@ -1683,7 +1683,7 @@ export function Storefront({
             onClick={() => setOrdersOpen(false)}
           />
           <section
-            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[86vh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/75 p-6 shadow-2xl backdrop-blur-xl"
+            className="fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[88dvh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/85 p-4 shadow-2xl backdrop-blur-xl sm:inset-x-4 sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="my-orders-title"
@@ -1700,7 +1700,7 @@ export function Storefront({
                 <p className="eyebrow">Account Order History</p>
                 <h2
                   id="my-orders-title"
-                  className="text-2xl font-bold text-[#4a1936]"
+                  className="text-xl font-bold text-[#4a1936] sm:text-2xl"
                 >
                   My Purchases
                 </h2>

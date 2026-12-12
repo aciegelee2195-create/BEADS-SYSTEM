@@ -1436,7 +1436,7 @@ export function AdminPortal({
         />
       )}
       <aside
-        className={`brand-sidebar fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col justify-between overflow-y-auto p-5 text-white transition-transform duration-200 lg:translate-x-0 ${
+        className={`brand-sidebar fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[84vw] flex-col justify-between overflow-y-auto p-4 text-white transition-transform duration-200 sm:p-5 lg:w-[248px] lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -1564,7 +1564,7 @@ export function AdminPortal({
                   <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
                     Primary Studio Landing &amp; Live Fact Overview
                   </p>
-                  <h1 className="text-2xl font-bold text-[#4a1936]">
+                  <h1 className="text-xl font-bold text-[#4a1936] sm:text-2xl">
                     MiniLikha Bead Charms Overview
                   </h1>
                 </div>
@@ -1597,7 +1597,7 @@ export function AdminPortal({
                       Fact: orders
                     </span>
                   </div>
-                  <p className="mt-2 text-2xl font-bold text-[#4a1936]">
+                  <p className="mt-2 text-xl font-bold text-[#4a1936] sm:text-2xl">
                     ₱
                     {(dashboard?.metrics.totalSales || 0).toLocaleString(
                       "en-PH",
@@ -1981,17 +1981,17 @@ export function AdminPortal({
                     Finished Products
                   </h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                   <input
                     value={productQuery}
                     onChange={(e) => setProductQuery(e.target.value)}
-                    placeholder="Search name, SKU, clay/bead..."
-                    className="form-input w-52"
+                    placeholder="Search name, SKU, bead..."
+                    className="form-input w-full sm:w-52"
                   />
                   <select
                     value={productCategory}
                     onChange={(e) => setProductCategory(e.target.value)}
-                    className="form-input w-36"
+                    className="form-input w-full sm:w-36"
                   >
                     {[
                       "All",
@@ -2158,17 +2158,17 @@ export function AdminPortal({
                     Raw Bead Materials &amp; Studio Supplies
                   </h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                   <input
                     value={materialQuery}
                     onChange={(e) => setMaterialQuery(e.target.value)}
-                    placeholder="Search clay, beads, supplier..."
-                    className="form-input w-52"
+                    placeholder="Search material, supplier..."
+                    className="form-input w-full sm:w-52"
                   />
                   <select
                     value={materialCategoryFilter}
                     onChange={(e) => setMaterialCategoryFilter(e.target.value)}
-                    className="form-input w-40"
+                    className="form-input w-full sm:w-40"
                   >
                     <option value="All">All Material Types</option>
                     {rawMaterialCategories.map((c) => (
@@ -2338,12 +2338,12 @@ export function AdminPortal({
                     Suppliers Directory
                   </h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                   <input
                     value={supplierQuery}
                     onChange={(e) => setSupplierQuery(e.target.value)}
                     placeholder="Search supplier, contact, material focus..."
-                    className="form-input w-56"
+                    className="form-input w-full sm:w-56"
                   />
                   <button
                     type="button"
@@ -2541,7 +2541,7 @@ export function AdminPortal({
                   value={salesQuery}
                   onChange={(e) => setSalesQuery(e.target.value)}
                   placeholder="Search order #, customer, material, ref #..."
-                  className="form-input max-w-xs"
+                  className="form-input w-full sm:max-w-xs"
                 />
               </div>
 
@@ -2742,7 +2742,7 @@ export function AdminPortal({
                   value={txQuery}
                   onChange={(e) => setTxQuery(e.target.value)}
                   placeholder="Search order #, customer, item..."
-                  className="form-input max-w-xs"
+                  className="form-input w-full sm:max-w-xs"
                 />
               </div>
 
@@ -2888,12 +2888,12 @@ export function AdminPortal({
                     Customers
                   </h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                   <input
                     value={customerQuery}
                     onChange={(e) => setCustomerQuery(e.target.value)}
                     placeholder="Search name, email, phone..."
-                    className="form-input max-w-xs"
+                    className="form-input w-full sm:max-w-xs"
                   />
                   <button
                     type="button"
@@ -3020,7 +3020,7 @@ export function AdminPortal({
                     value={inventoryQuery}
                     onChange={(e) => setInventoryQuery(e.target.value)}
                     placeholder="Search SKU, item, supplier..."
-                    className="form-input max-w-xs"
+                    className="form-input w-full sm:max-w-xs"
                   />
                 </div>
               </div>
@@ -3947,7 +3947,7 @@ export function AdminPortal({
                 <p className="relative text-[11px] font-bold uppercase tracking-[0.22em] text-white/85">
                   Portal Control · {isOwnerAdmin ? "Owner Admin" : "Studio Staff"}
                 </p>
-                <h1 className="relative mt-1 text-3xl font-bold">Settings</h1>
+                <h1 className="relative mt-1 text-2xl font-bold sm:text-3xl">Settings</h1>
                 <p className="relative mt-1 text-sm text-white/85">
                   Manage your identity, password credentials, and alerts.
                 </p>
@@ -4307,11 +4307,11 @@ export function AdminPortal({
           ==================================================================== */}
       {selectedOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/85 bg-white/90 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/85 bg-white/90 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <div className="flex items-start justify-between border-b border-[#fce4f1] pb-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
@@ -4593,7 +4593,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingProduct
                 ? "Edit Finished Product"
@@ -4883,11 +4883,11 @@ export function AdminPortal({
           ==================================================================== */}
       {materialModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/85 bg-white/92 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingMaterial ? "Edit Raw Material" : "Add Raw Material Supply"}
             </h2>
@@ -5023,7 +5023,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingSupplier ? "Edit Supplier" : "Add Craft & Bead Supplier"}
             </h2>
