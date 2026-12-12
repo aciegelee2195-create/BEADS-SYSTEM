@@ -1885,12 +1885,12 @@ export function AdminPortal({
                     <tbody className="divide-y divide-[#fdf0f7]">
                       {(dashboard?.recentOrders || []).map((order) => (
                         <tr key={order.id} className="hover:bg-[#fff8fc]">
-                          <td className="table-cell">
+                          <td className="table-cell whitespace-nowrap">
                             <div className="font-bold text-[#4a1936]">
                               {order.order_number}
                             </div>
                           </td>
-                          <td className="table-cell">
+                          <td className="table-cell whitespace-nowrap">
                             <div className="font-semibold">
                               {order.customer_name}
                             </div>
@@ -1898,7 +1898,7 @@ export function AdminPortal({
                               {new Date(order.placed_at).toLocaleDateString()}
                             </div>
                           </td>
-                          <td className="table-cell max-w-xs">
+                          <td className="table-cell min-w-[220px] max-w-xs">
                             <div className="flex items-center gap-2.5">
                               {order.items[0] && (
                                 <img
@@ -2417,8 +2417,8 @@ export function AdminPortal({
                     <tbody className="divide-y divide-[#fdf0f7]">
                       {slicePage(filteredSuppliers, suppliersPage).map((s) => (
                         <tr key={s.id} className="hover:bg-[#fff8fc]">
-                          <td className="table-cell">
-                            <div className="flex items-center gap-1.5">
+                          <td className="table-cell min-w-[200px] max-w-[250px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[10px] font-bold text-[#be185d]">
                                 {s.code}
                               </span>
@@ -2429,15 +2429,15 @@ export function AdminPortal({
                             <div className="mt-1 font-bold text-[#4a1936]">
                               {s.name}
                             </div>
-                            <div className="text-[11px] text-[#9d5b7f]">
+                            <div className="text-[11px] leading-snug text-[#9d5b7f]">
                               {s.address || "—"}
                             </div>
                           </td>
-                          <td className="table-cell">
+                          <td className="table-cell min-w-[190px] max-w-[250px]">
                             <div className="font-semibold text-[#4a1936]">
                               {s.contact_person || "—"}
                             </div>
-                            <div className="text-[11px] text-[#9d5b7f]">
+                            <div className="text-[11px] leading-snug text-[#9d5b7f] break-words">
                               {s.phone || "—"} · {s.email || "—"}
                             </div>
                             {s.platform_link && (
@@ -2445,28 +2445,28 @@ export function AdminPortal({
                                 href={s.platform_link}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-[11px] font-semibold text-[#be185d] hover:underline"
+                                className="inline-block break-all text-[11px] font-semibold text-[#be185d] hover:underline"
                               >
                                 {s.platform_link}
                               </a>
                             )}
                           </td>
-                          <td className="table-cell max-w-xs">
-                            <div className="font-medium text-[#4a1936]">
+                          <td className="table-cell min-w-[220px] max-w-[280px]">
+                            <div className="font-medium leading-snug text-[#4a1936]">
                               {s.material_focus || s.materials_supplied || "—"}
                             </div>
-                            <div className="mt-0.5 text-[10px] font-bold text-[#ec4899]">
+                            <div className="mt-1 text-[10px] font-bold text-[#ec4899]">
                               {s.linked_materials_count || 0} linked raw
                               material(s)
                             </div>
                           </td>
-                          <td className="table-cell max-w-[190px] text-[#6b274e]">
+                          <td className="table-cell min-w-[170px] max-w-[230px] leading-snug text-[#6b274e]">
                             {s.payment_terms || "—"}
                           </td>
-                          <td className="table-cell font-semibold text-[#6b274e]">
+                          <td className="table-cell whitespace-nowrap font-semibold text-[#6b274e]">
                             {s.lead_time_days} days
                           </td>
-                          <td className="table-cell">
+                          <td className="table-cell whitespace-nowrap">
                             <span
                               className={
                                 s.status === "Active"
@@ -2477,7 +2477,7 @@ export function AdminPortal({
                               {s.status}
                             </span>
                           </td>
-                          <td className="table-cell">
+                          <td className="table-cell whitespace-nowrap">
                             <div className="flex flex-wrap gap-1.5">
                               <button
                                 type="button"
@@ -2598,7 +2598,7 @@ export function AdminPortal({
                               {order.customer_email}
                             </div>
                           </td>
-                          <td className="table-cell max-w-[240px]">
+                          <td className="table-cell min-w-[220px] max-w-[260px]">
                             <div className="flex items-center gap-2.5">
                               {order.items[0] && (
                                 <img
@@ -2932,11 +2932,11 @@ export function AdminPortal({
                               {c.email}
                             </div>
                           </td>
-                          <td className="table-cell max-w-xs truncate">
+                          <td className="table-cell min-w-[190px] max-w-xs">
                             <div className="font-semibold text-[#4a1936]">
                               {c.phone || "—"}
                             </div>
-                            <div className="truncate text-[11px] text-[#9d5b7f]">
+                            <div className="text-[11px] leading-snug text-[#9d5b7f]">
                               {[c.street, c.barangay, c.city, c.province]
                                 .filter(Boolean)
                                 .join(", ") || "—"}

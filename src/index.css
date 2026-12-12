@@ -1756,10 +1756,12 @@ footer small {
 
   .admin-portal .table-cell {
     padding: 10px 12px;
+    white-space: normal;
   }
 
   .admin-portal .product-cell {
     padding: 8px 10px;
+    white-space: normal;
   }
 
   .glass-pagination-bar {
@@ -1949,12 +1951,21 @@ footer small {
 }
 
 .admin-portal .table-cell {
-  padding: 14px 18px;
-  white-space: nowrap;
+  padding: 13px 16px;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .admin-portal .product-cell {
   padding: 10px 14px;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.admin-portal thead .table-cell,
+.admin-portal thead .product-cell {
   white-space: nowrap;
 }
 
