@@ -63,7 +63,14 @@ function normalizeMaterialLabel(raw = "") {
   if (s === "Acrylic" || s === "Plastic") return "Plastic & Acrylic"
   if (s in MATERIAL_PRICE_DELTAS) return s
   const low = s.toLowerCase()
-  if (low.includes("coconut") || low.includes("bamboo") || low.includes("seed"))
+  if (low.includes("recycl") || low.includes("sea-glass")) return "Recycled"
+  if (low.includes("glass")) return "Glass"
+  if (
+    low.includes("coconut") ||
+    low.includes("bamboo") ||
+    low.includes("natural seed") ||
+    low.includes("seed & bamboo")
+  )
     return "Natural & Organic"
   if (low.includes("wood") || low.includes("cocoa") || low.includes("acacia"))
     return "Wood"

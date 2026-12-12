@@ -491,7 +491,8 @@ async function run() {
     if (
       low.includes("coconut") ||
       low.includes("bamboo") ||
-      low.includes("seed") ||
+      low.includes("natural seed") ||
+      low.includes("seed & bamboo") ||
       low.includes("pearl") ||
       low.includes("quartz") ||
       low.includes("organic") ||
@@ -499,6 +500,9 @@ async function run() {
     ) {
       material_type = "Natural & Organic"
       raw_material_sku = "MAT-105"
+    } else if (low.includes("glass")) {
+      material_type = "Glass"
+      raw_material_sku = "MAT-104"
     } else if (low.includes("wood") || low.includes("acacia") || low.includes("cocoa")) {
       material_type = "Wood"
       raw_material_sku = "MAT-101"
