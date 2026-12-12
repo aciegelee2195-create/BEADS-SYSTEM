@@ -252,10 +252,15 @@ export function Storefront({
   const [authMode, setAuthMode] = useState<"login" | "register" | "reset">(
     "login",
   )
-  const [authEmail, setAuthEmail] = useState("amelia@minilikha.com")
-  const [authPassword, setAuthPassword] = useState("customer123")
+  const [authEmail, setAuthEmail] = useState("")
+  const [authPassword, setAuthPassword] = useState("")
   const [authName, setAuthName] = useState("")
   const [authPhone, setAuthPhone] = useState("")
+  const [authStreet, setAuthStreet] = useState("")
+  const [authBarangay, setAuthBarangay] = useState("")
+  const [authCity, setAuthCity] = useState("")
+  const [authProvince, setAuthProvince] = useState("")
+  const [authPostalCode, setAuthPostalCode] = useState("")
   const [authVerification, setAuthVerification] = useState("")
   const [authError, setAuthError] = useState("")
   const [authSuccess, setAuthSuccess] = useState("")
@@ -764,10 +769,15 @@ export function Storefront({
           email: authEmail,
           password: authPassword,
           phone: authPhone,
+          street: authStreet,
+          barangay: authBarangay,
+          city: authCity,
+          province: authProvince,
+          postal_code: authPostalCode,
         })
         onAuthSuccess(res.user, res.token)
         setAuthModalOpen(false)
-        showToast("Account created! You can now complete checkout.")
+        showToast("Account created! You are now signed in.")
       } else {
         const res = await api.resetPassword({
           email: authEmail,
@@ -844,11 +854,11 @@ export function Storefront({
           <a
             href="#shop"
             onClick={() => {
-              setActiveCategory("Necklaces")
+              setActiveCategory("All")
               setMenuOpen(false)
             }}
           >
-            Necklaces
+            Products
           </a>
           <button
             type="button"
@@ -1188,8 +1198,8 @@ export function Storefront({
         <p>Small things, made with a whole lot of heart.</p>
         <div>
           <a href="#shop">Shop</a>
-          <a href="#shop" onClick={() => setActiveCategory("Necklaces")}>
-            Necklaces
+          <a href="#shop" onClick={() => setActiveCategory("All")}>
+            Products
           </a>
           <a href="mailto:hello@minilikha.com">hello@minilikha.com</a>
         </div>
@@ -2584,14 +2594,14 @@ export function Storefront({
             onClick={() => setAuthModalOpen(false)}
           />
           <section
-            className="checkout-dialog max-w-md"
+            className="checkout-dialog max-w-lg"
             role="dialog"
             aria-modal="true"
-            aria-label="Customer sign in"
+            aria-label="Customer sign in or create account"
           >
             <div className="checkout-heading">
               <div>
-                <p className="eyebrow">Save your orders</p>
+                <p className="eyebrow">Customer Account</p>
                 <h2>
                   {authMode === "login"
                     ? "Sign in to your account"
@@ -2608,32 +2618,131 @@ export function Storefront({
                 <Icon name="close" />
               </button>
             </div>
-            <form onSubmit={handleInlineAuth} className="space-y-3">
+            <form onSubmit={handleInlineAuth} className="space-y-2.5">
+              <div className="mb-2 grid grid-cols-2 gap-1.5 rounded-xl border border-[#f5bfd8] bg-white/65 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login")
+                    setAuthError("")
+                  }}
+                  className={`min-h-0 rounded-lg py-2 text-xs font-bold transition ${
+                    authMode === "login" || authMode === "reset"
+                      ? "bg-[#fde7f3] text-[#be185d] shadow-sm"
+                      : "text-[#9d5b7f] hover:text-[#6b274e]"
+                  }`}
+                >
+                  Customer Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("register")
+                    setAuthError("")
+                    setAuthSuccess("")
+                  }}
+                  className={`min-h-0 rounded-lg py-2 text-xs font-bold transition ${
+                    authMode === "register"
+                      ? "bg-[#fde7f3] text-[#be185d] shadow-sm"
+                      : "text-[#9d5b7f] hover:text-[#6b274e]"
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
+
               {authMode === "register" && (
                 <>
-                  <label htmlFor="inline-name">Full name</label>
-                  <input
-                    id="inline-name"
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    placeholder="Amelia Reyes"
-                    required
-                  />
-                  <label htmlFor="inline-phone">Phone number</label>
-                  <input
-                    id="inline-phone"
-                    value={authPhone}
-                    onChange={(e) => setAuthPhone(e.target.value)}
-                    placeholder="09181112233"
-                  />
+                  <div className="checkout-field-row">
+                    <div>
+                      <label htmlFor="inline-name">Full name</label>
+                      <input
+                        id="inline-name"
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                        placeholder="Juan Dela Cruz"
+                        autoComplete="name"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="inline-phone">Phone number</label>
+                      <input
+                        id="inline-phone"
+                        type="tel"
+                        value={authPhone}
+                        onChange={(e) => setAuthPhone(e.target.value)}
+                        placeholder="09171234567"
+                        autoComplete="tel"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="checkout-field-row">
+                    <div>
+                      <label htmlFor="inline-street">Street / House No.</label>
+                      <input
+                        id="inline-street"
+                        value={authStreet}
+                        onChange={(e) => setAuthStreet(e.target.value)}
+                        placeholder="45 Sampaguita St"
+                        autoComplete="street-address"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="inline-brgy">Barangay</label>
+                      <input
+                        id="inline-brgy"
+                        value={authBarangay}
+                        onChange={(e) => setAuthBarangay(e.target.value)}
+                        placeholder="Brgy. San Antonio"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="checkout-field-row">
+                    <div>
+                      <label htmlFor="inline-city">City</label>
+                      <input
+                        id="inline-city"
+                        value={authCity}
+                        onChange={(e) => setAuthCity(e.target.value)}
+                        placeholder="Pasig"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="inline-province">Province</label>
+                      <input
+                        id="inline-province"
+                        value={authProvince}
+                        onChange={(e) => setAuthProvince(e.target.value)}
+                        placeholder="Metro Manila"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="inline-postal">Postal Code</label>
+                    <input
+                      id="inline-postal"
+                      value={authPostalCode}
+                      onChange={(e) => setAuthPostalCode(e.target.value)}
+                      placeholder="1605"
+                      required
+                    />
+                  </div>
                 </>
               )}
-              <label htmlFor="inline-email">Email</label>
+              <label htmlFor="inline-email">Email Address</label>
               <input
                 id="inline-email"
                 type="email"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
                 required
               />
               {authMode === "reset" && (
@@ -2645,14 +2754,18 @@ export function Storefront({
                     id="inline-verify"
                     value={authVerification}
                     onChange={(e) => setAuthVerification(e.target.value)}
-                    placeholder="e.g. Amelia Reyes or 2233"
+                    placeholder="Enter your full name or last 4 phone digits"
                     required
                   />
                 </>
               )}
               <div className="flex items-center justify-between">
                 <label htmlFor="inline-pass" className="mb-0">
-                  {authMode === "reset" ? "New Password (min 6 chars)" : "Password"}
+                  {authMode === "reset"
+                    ? "New Password (min 6 chars)"
+                    : authMode === "register"
+                      ? "Create Password (min 6 chars)"
+                      : "Password"}
                 </label>
                 {authMode === "login" && (
                   <button
@@ -2663,7 +2776,7 @@ export function Storefront({
                       setAuthSuccess("")
                       setAuthPassword("")
                     }}
-                    className="text-[11px] font-bold text-[#be185d] hover:underline"
+                    className="min-h-0 w-auto text-[11px] font-bold text-[#be185d] hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -2674,6 +2787,15 @@ export function Storefront({
                 type="password"
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder={
+                  authMode === "login"
+                    ? "Enter your password"
+                    : "At least 6 characters"
+                }
+                minLength={authMode === "login" ? undefined : 6}
+                autoComplete={
+                  authMode === "login" ? "current-password" : "new-password"
+                }
                 required
               />
               {authError && (
@@ -2694,7 +2816,7 @@ export function Storefront({
                   : authMode === "login"
                     ? "Sign in"
                     : authMode === "register"
-                      ? "Create account"
+                      ? "Create account & Sign in"
                       : "Verify & Reset Password"}
               </button>
               <button

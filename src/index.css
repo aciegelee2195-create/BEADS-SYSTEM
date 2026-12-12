@@ -92,14 +92,15 @@ button {
   transform: translateY(-2px);
 }
 
-/* Customer Login screen (Glass Pink) */
+/* Customer Login screen (Glass Pink — Responsive All-Device Fit) */
 .login-page {
   position: relative;
   min-height: 100dvh;
-  padding: 40px 20px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  padding: clamp(16px, 3.5vh, 36px) clamp(12px, 4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(circle at 18% 20%, rgba(244, 114, 182, 0.42), transparent 28rem),
     radial-gradient(circle at 82% 18%, rgba(251, 113, 133, 0.34), transparent 26rem),
@@ -108,9 +109,9 @@ button {
 }
 
 .login-card {
-  width: min(100%, 445px);
-  min-height: 560px;
-  padding: 46px 38px 36px;
+  width: min(100%, 435px);
+  margin: auto;
+  padding: clamp(22px, 4vw, 36px) clamp(18px, 4.5vw, 34px);
   border: 1px solid var(--glass-border);
   border-radius: 24px;
   background: var(--glass-bg);
@@ -119,10 +120,18 @@ button {
   box-shadow: var(--glass-shadow);
 }
 
+.login-card.login-card--wide {
+  width: min(100%, 540px);
+}
+
+.login-card .brand img {
+  width: clamp(140px, 38vw, 184px);
+}
+
 .login-card h1 {
-  margin: 24px 0 26px;
+  margin: 14px 0 18px;
   text-align: center;
-  font-size: 18px;
+  font-size: clamp(16px, 2.2vw, 18px);
   font-weight: 700;
   color: #4a1936;
 }
@@ -132,21 +141,38 @@ button {
   flex-direction: column;
 }
 
+.login-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.login-field-grid--three {
+  grid-template-columns: 1.1fr 1.1fr 0.85fr;
+}
+
+.login-field-grid > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .login-card label {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   color: #6b274e;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .login-card input {
-  height: 52px;
-  margin-bottom: 18px;
-  padding: 0 16px;
+  width: 100%;
+  height: 46px;
+  margin-bottom: 13px;
+  padding: 0 14px;
   border: 1px solid rgba(244, 114, 182, 0.45);
-  border-radius: 14px;
+  border-radius: 13px;
   outline: none;
-  background: rgba(255, 255, 255, 0.70);
+  background: rgba(255, 255, 255, 0.74);
   backdrop-filter: blur(10px);
   color: #4a1936;
   font-size: 15px;
@@ -188,12 +214,13 @@ button {
 
 .login-button {
   width: 100%;
-  height: 52px;
+  height: 48px;
+  margin-top: 2px;
 }
 
 .guest-link {
   display: block;
-  margin: 17px auto 0;
+  margin: 14px auto 0;
   border: 0;
   background: transparent;
   color: #be185d;
@@ -202,10 +229,10 @@ button {
 }
 
 .copyright {
-  margin-top: 24px;
+  margin-top: 18px;
   color: #9d5b7f;
   text-align: center;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 /* Store header (Frosted Pink Glass) */
@@ -1012,6 +1039,9 @@ footer small {
   right: 0;
   width: min(100%, 420px);
   height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
   border-left: 1px solid rgba(255, 255, 255, 0.85);
   background: linear-gradient(160deg, rgba(255, 250, 253, 0.88), rgba(253, 232, 243, 0.84));
   backdrop-filter: blur(26px) saturate(160%);
@@ -1020,7 +1050,7 @@ footer small {
 }
 
 .account-content {
-  padding: 46px 28px;
+  padding: clamp(24px, 5vh, 46px) clamp(18px, 5vw, 28px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1462,10 +1492,6 @@ footer small {
     text-align: left;
   }
 
-  .account-button {
-    display: none;
-  }
-
   .hero {
     min-height: 0;
     padding: 70px 7vw 85px;
@@ -1533,23 +1559,60 @@ footer small {
   }
 
   .brand--compact img {
-    width: 126px;
+    width: 120px;
   }
 
-  .login-page {
-    padding: 0;
-    align-items: stretch;
+  .login-page,
+  .admin-login-page {
+    padding: 16px 12px;
   }
 
-  .login-card {
+  .login-card,
+  .login-card.login-card--wide,
+  .admin-login-card {
     width: 100%;
-    min-height: 100dvh;
-    padding: 60px 24px 35px;
-    border: 0;
-    border-radius: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    padding: 24px 18px 22px;
+    border-radius: 20px;
+  }
+
+  .login-field-grid,
+  .login-field-grid--three {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .login-card input,
+  .admin-login-card input,
+  .checkout-dialog input:not([type='radio']),
+  .checkout-dialog textarea,
+  .checkout-dialog select {
+    font-size: 16px;
+  }
+
+  .checkout-dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 20px;
+  }
+
+  .checkout-heading {
+    padding: 18px 18px 14px;
+  }
+
+  .checkout-heading h2 {
+    font-size: 24px;
+  }
+
+  .checkout-dialog form,
+  .checkout-review {
+    padding: 16px 18px 22px;
+  }
+
+  .checkout-dialog input:not([type='radio']),
+  .checkout-dialog textarea,
+  .checkout-dialog select {
+    margin-bottom: 12px;
+    padding: 11px 12px;
   }
 
   .hero {
@@ -1726,9 +1789,11 @@ footer small {
    ========================================================= */
 .admin-login-page {
   min-height: 100dvh;
-  padding: 40px 20px;
-  display: grid;
-  place-items: center;
+  padding: clamp(16px, 3.5vh, 36px) clamp(12px, 4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(circle at 18% 20%, rgba(244, 114, 182, 0.42), transparent 28rem),
     radial-gradient(circle at 82% 18%, rgba(251, 113, 133, 0.34), transparent 26rem),
@@ -1738,7 +1803,8 @@ footer small {
 
 .admin-login-card {
   width: min(100%, 435px);
-  padding: 44px 36px 36px;
+  margin: auto;
+  padding: clamp(22px, 4vw, 38px) clamp(18px, 4.5vw, 34px);
   border: 1px solid var(--glass-border);
   border-radius: 24px;
   background: var(--glass-bg);

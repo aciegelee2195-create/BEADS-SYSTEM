@@ -22,8 +22,8 @@ function CustomerLoginScreen({
   const [city, setCity] = useState("")
   const [province, setProvince] = useState("")
   const [postalCode, setPostalCode] = useState("")
-  const [email, setEmail] = useState("amelia@minilikha.com")
-  const [password, setPassword] = useState("customer123")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [verification, setVerification] = useState("")
   const [newResetPassword, setNewResetPassword] = useState("")
   const [confirmResetPassword, setConfirmResetPassword] = useState("")
@@ -87,7 +87,10 @@ function CustomerLoginScreen({
 
   return (
     <main className="login-page">
-      <section className="login-card" aria-labelledby="login-heading">
+      <section
+        className={`login-card ${mode === "register" ? "login-card--wide" : ""}`}
+        aria-labelledby="login-heading"
+      >
         <div className="brand">
           <img src="/assets/brand/minilikha-logo.png" alt="MiniLikha" />
         </div>
@@ -99,7 +102,7 @@ function CustomerLoginScreen({
               : "Reset Customer Password"}
         </h1>
 
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-white/80 bg-white/55 p-1 backdrop-blur-md">
+        <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-white/80 bg-white/55 p-1 backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
@@ -120,8 +123,6 @@ function CustomerLoginScreen({
               setMode("register")
               setError("")
               setSuccessMsg("")
-              setEmail("")
-              setPassword("")
             }}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               mode === "register"
@@ -129,46 +130,62 @@ function CustomerLoginScreen({
                 : "text-[#9d5b7f] hover:text-[#6b274e]"
             }`}
           >
-            Sign Up
+            Create Account
           </button>
         </div>
 
         <form onSubmit={handleSubmit}>
           {mode === "register" && (
             <>
-              <label htmlFor="reg-name">Full Name</label>
-              <input
-                id="reg-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Juan Dela Cruz"
-                required
-              />
-              <label htmlFor="reg-phone">Phone Number</label>
-              <input
-                id="reg-phone"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="09171234567"
-                required
-              />
-              <label htmlFor="reg-street">Street / House No.</label>
-              <input
-                id="reg-street"
-                value={street}
-                onChange={(e) => setStreet(e.target.value)}
-                placeholder="45 Sampaguita St"
-                required
-              />
-              <label htmlFor="reg-brgy">Barangay</label>
-              <input
-                id="reg-brgy"
-                value={barangay}
-                onChange={(e) => setBarangay(e.target.value)}
-                placeholder="Brgy. San Antonio"
-                required
-              />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="login-field-grid">
+                <div>
+                  <label htmlFor="reg-name">Full Name</label>
+                  <input
+                    id="reg-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Juan Dela Cruz"
+                    autoComplete="name"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-phone">Phone Number</label>
+                  <input
+                    id="reg-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="09171234567"
+                    autoComplete="tel"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="login-field-grid">
+                <div>
+                  <label htmlFor="reg-street">Street / House No.</label>
+                  <input
+                    id="reg-street"
+                    value={street}
+                    onChange={(e) => setStreet(e.target.value)}
+                    placeholder="45 Sampaguita St"
+                    autoComplete="street-address"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-brgy">Barangay</label>
+                  <input
+                    id="reg-brgy"
+                    value={barangay}
+                    onChange={(e) => setBarangay(e.target.value)}
+                    placeholder="Brgy. San Antonio"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="login-field-grid login-field-grid--three">
                 <div>
                   <label htmlFor="reg-city">City</label>
                   <input
@@ -176,6 +193,7 @@ function CustomerLoginScreen({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Pasig"
+                    autoComplete="address-level2"
                     required
                   />
                 </div>
@@ -186,18 +204,22 @@ function CustomerLoginScreen({
                     value={province}
                     onChange={(e) => setProvince(e.target.value)}
                     placeholder="Metro Manila"
+                    autoComplete="address-level1"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-postal">Postal Code</label>
+                  <input
+                    id="reg-postal"
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="1605"
+                    autoComplete="postal-code"
                     required
                   />
                 </div>
               </div>
-              <label htmlFor="reg-postal">Postal Code</label>
-              <input
-                id="reg-postal"
-                value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
-                placeholder="1605"
-                required
-              />
             </>
           )}
 
@@ -208,6 +230,7 @@ function CustomerLoginScreen({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
+            autoComplete="email"
             required
           />
 
@@ -220,7 +243,7 @@ function CustomerLoginScreen({
                 id="reset-verify"
                 value={verification}
                 onChange={(e) => setVerification(e.target.value)}
-                placeholder="e.g. Amelia Reyes or 2233"
+                placeholder="Enter your full name or last 4 phone digits"
                 required
               />
               <label htmlFor="reset-new-pass">New Password (min 6 chars)</label>
@@ -230,6 +253,7 @@ function CustomerLoginScreen({
                 value={newResetPassword}
                 onChange={(e) => setNewResetPassword(e.target.value)}
                 placeholder="Enter new password"
+                autoComplete="new-password"
                 required
               />
               <label htmlFor="reset-confirm-pass">Confirm New Password</label>
@@ -239,14 +263,15 @@ function CustomerLoginScreen({
                 value={confirmResetPassword}
                 onChange={(e) => setConfirmResetPassword(e.target.value)}
                 placeholder="Re-enter new password"
+                autoComplete="new-password"
                 required
               />
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between">
+              <div className="mb-1.5 flex items-center justify-between">
                 <label htmlFor="password" className="mb-0">
-                  Password
+                  {mode === "register" ? "Create Password (min 6 chars)" : "Password"}
                 </label>
                 {mode === "login" && (
                   <button
@@ -267,6 +292,15 @@ function CustomerLoginScreen({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  mode === "register"
+                    ? "At least 6 characters"
+                    : "Enter your password"
+                }
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                minLength={mode === "register" ? 6 : undefined}
                 required
               />
             </>
@@ -314,30 +348,36 @@ function CustomerLoginScreen({
           )}
         </form>
 
-        {mode === "login" && (
-          <div className="mt-4 flex gap-2">
+        {mode === "login" ? (
+          <p className="mt-3.5 text-center text-xs text-[#7c385e]">
+            New to MiniLikha?{" "}
             <button
               type="button"
               onClick={() => {
-                setEmail("amelia@minilikha.com")
-                setPassword("customer123")
+                setMode("register")
+                setError("")
+                setSuccessMsg("")
               }}
-              className="flex-1 rounded-xl border border-white/80 bg-white/60 px-2.5 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
+              className="font-bold text-[#be185d] underline-offset-2 hover:underline"
             >
-              Demo Customer (Amelia)
+              Create a customer account
             </button>
+          </p>
+        ) : mode === "register" ? (
+          <p className="mt-3.5 text-center text-xs text-[#7c385e]">
+            Already have an account?{" "}
             <button
               type="button"
               onClick={() => {
-                setEmail("sofia@minilikha.com")
-                setPassword("customer123")
+                setMode("login")
+                setError("")
               }}
-              className="flex-1 rounded-xl border border-white/80 bg-white/60 px-2.5 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
+              className="font-bold text-[#be185d] underline-offset-2 hover:underline"
             >
-              Demo Customer (Sofia)
+              Sign in here
             </button>
-          </div>
-        )}
+          </p>
+        ) : null}
 
         <button className="guest-link" type="button" onClick={onGuestBrowse}>
           Continue to shop as guest
