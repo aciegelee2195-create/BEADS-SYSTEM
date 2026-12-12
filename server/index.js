@@ -69,7 +69,11 @@ function normalizeOrgName(raw) {
 // ============================================================================
 const DATA_BUCKET = "minilikha-data"
 const SUPPLIERS_OBJECT = "suppliers-v2.json"
+const PRODUCT_SPECS_OBJECT = "product-specs.json"
+const MATERIAL_BRANCHES_OBJECT = "material-branches.json"
 let suppliersCache = null
+let productSpecsCache = {}
+let materialBranchesCache = {}
 let dataBucketEnsured = false
 let suppliersTableReady = false
 
@@ -354,6 +358,57 @@ async function saveSuppliers(list) {
   }
 }
 
+async function loadMetadataMaps() {
+  try {
+    await ensureDataBucket()
+    const [pRes, mRes] = await Promise.all([
+      supabase.storage.from(DATA_BUCKET).download(PRODUCT_SPECS_OBJECT),
+      supabase.storage.from(DATA_BUCKET).download(MATERIAL_BRANCHES_OBJECT),
+    ])
+    if (!pRes.error && pRes.data) {
+      productSpecsCache = JSON.parse(await pRes.data.text()) || {}
+    }
+    if (!mRes.error && mRes.data) {
+      materialBranchesCache = JSON.parse(await mRes.data.text()) || {}
+    }
+  } catch {
+    // defaults applied dynamically
+  }
+}
+
+async function saveProductSpecsMap() {
+  try {
+    await ensureDataBucket()
+    const buf = Buffer.from(JSON.stringify(productSpecsCache, null, 2), "utf8")
+    await supabase.storage.from(DATA_BUCKET).upload(PRODUCT_SPECS_OBJECT, buf, {
+      contentType: "application/json",
+      upsert: true,
+    })
+  } catch {
+    // ignore
+  }
+}
+
+async function saveMaterialBranchesMap() {
+  try {
+    await ensureDataBucket()
+    const buf = Buffer.from(
+      JSON.stringify(materialBranchesCache, null, 2),
+      "utf8",
+    )
+    await supabase.storage
+      .from(DATA_BUCKET)
+      .upload(MATERIAL_BRANCHES_OBJECT, buf, {
+        contentType: "application/json",
+        upsert: true,
+      })
+  } catch {
+    // ignore
+  }
+}
+
+loadMetadataMaps()
+
 // ============================================================================
 // Live Stock Monitoring Hub (Active Customer Bags + Real-Time SSE Stream)
 // ============================================================================
@@ -481,15 +536,34 @@ function extractProductSpec(row) {
     }
     cleanDesc = rawDesc.slice(match[0].length).trim()
   }
+  const stored = productSpecsCache[row?.id] || {}
+  const fallbackBranch =
+    STUDIO_BRANCHES[Number(row?.id || 0) % STUDIO_BRANCHES.length]
   return {
+    branch: normalizeOrgName(
+      stored.branch ||
+        (row?.org_name && row.org_name !== "Bead Charms"
+          ? row.org_name
+          : fallbackBranch),
+    ),
     description: cleanDesc,
     material_type:
-      parsed.material_type || inferDefaultMaterial(row?.category, row?.name),
-    size_dimensions: parsed.size_dimensions || inferDefaultSize(row?.category),
-    color_design: parsed.color_design || "Blush Pink & Pastel Multi",
+      stored.material_type ||
+      parsed.material_type ||
+      inferDefaultMaterial(row?.category, row?.name),
+    size_dimensions:
+      stored.size_dimensions ||
+      parsed.size_dimensions ||
+      inferDefaultSize(row?.category),
+    color_design:
+      stored.color_design || parsed.color_design || "Blush Pink & Pastel Multi",
     customizable:
-      parsed.customizable !== undefined ? Boolean(parsed.customizable) : true,
-    raw_material_sku: parsed.raw_material_sku || "",
+      stored.customizable !== undefined
+        ? Boolean(stored.customizable)
+        : parsed.customizable !== undefined
+          ? Boolean(parsed.customizable)
+          : true,
+    raw_material_sku: stored.raw_material_sku || parsed.raw_material_sku || "",
   }
 }
 
@@ -577,16 +651,23 @@ function normalizeMaterial(m) {
   const { unit_cost, audited } = parseMaterialAuditedCost(m.audited)
   const computedStatus =
     stock <= 0 ? "Out of Stock" : stock <= reorder ? "Low Stock" : "Sufficient"
+  const mappedBranch =
+    materialBranchesCache[m.sku] ||
+    (m.org_name && m.org_name !== "Bead Charms"
+      ? m.org_name
+      : STUDIO_BRANCHES[0])
   return {
     ...m,
-    org_name: normalizeOrgName(m.org_name),
+    org_name: normalizeOrgName(mappedBranch),
     stock,
     reorder,
     unit_cost,
     audited,
     status: computedStatus,
     supplier: String(m.supplier || "Manila Miyuki & Glass Bead Co.").trim(),
-    image: m.image ? resolveBucketImageUrl(m.image) : "",
+    image: m.image
+      ? resolveBucketImageUrl(m.image)
+      : getProductBucketPublicUrl("bead-mix.jpg"),
   }
 }
 
@@ -652,7 +733,7 @@ function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
   const reorder = Math.max(10, Number(p.reorder_level || p.min_stock || 10))
   return {
     ...p,
-    org_name: normalizeOrgName(p.org_name),
+    org_name: spec.branch,
     image: resolveBucketImageUrl(p.image),
     price,
     cost,
@@ -706,6 +787,7 @@ function normalizeOrder(o, items = []) {
         ? diff
         : +((subtotal * VAT_RATE) / (1 + VAT_RATE)).toFixed(2)
   }
+  const itemSpecs = Array.isArray(meta?.item_specs) ? meta.item_specs : []
 
   return {
     ...o,
@@ -717,11 +799,22 @@ function normalizeOrder(o, items = []) {
     vat_amount,
     shipping_fee,
     total,
-    items: items.map((i) => {
+    items: items.map((i, idx) => {
       const parsed = parseOrderItemCustomization(i.product_name)
+      const metaSpec =
+        itemSpecs[idx] ||
+        itemSpecs.find((s) => Number(s?.product_id) === Number(i.product_id)) ||
+        {}
+      const cleanBaseName = parsed.material_choice
+        ? String(i.product_name).replace(ITEM_CUSTOM_RE, "$1").trim()
+        : i.product_name
       return {
         ...i,
-        ...parsed,
+        product_name: cleanBaseName,
+        material_choice:
+          metaSpec.material_choice || parsed.material_choice || "",
+        size_choice: metaSpec.size_choice || parsed.size_choice || "",
+        color_note: metaSpec.color_note || parsed.color_note || "",
         product_image: resolveBucketImageUrl(i.product_image),
         unit_price: Number(i.unit_price),
         quantity: Number(i.quantity),
@@ -1324,14 +1417,9 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       finalImageUrl = resolveBucketImageUrl(finalImageUrl)
     }
 
-    const storedDescription = composeProductDescription(description, {
-      material_type:
-        material_type || inferDefaultMaterial(category.trim(), name.trim()),
-      size_dimensions: size_dimensions || inferDefaultSize(category.trim()),
-      color_design: color_design || "Blush Pink & Pastel Multi",
-      customizable,
-      raw_material_sku,
-    })
+    const cleanDescription =
+      String(description || "").trim() ||
+      `Handcrafted ${category.trim().toLowerCase()} from MiniLikha Bead Charms studio.`
 
     const { data: product, error } = await supabase
       .from("products")
@@ -1339,7 +1427,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
         sku: finalSku,
         name: name.trim(),
         category: category.trim(),
-        org_name: normalizeOrgName(org_name),
+        org_name: "Bead Charms",
         price: numericPrice,
         retail: numericPrice,
         cost: numericCost,
@@ -1348,13 +1436,25 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
         min_stock: numericReorder,
         image: finalImageUrl,
         badge: badge.trim(),
-        description: storedDescription,
+        description: cleanDescription,
         status,
       })
       .select("*")
       .single()
 
     if (error) return res.status(400).json({ error: error.message })
+
+    productSpecsCache[product.id] = {
+      branch: normalizeOrgName(org_name),
+      material_type:
+        material_type || inferDefaultMaterial(category.trim(), name.trim()),
+      size_dimensions: size_dimensions || inferDefaultSize(category.trim()),
+      color_design: color_design || "Blush Pink & Pastel Multi",
+      customizable: Boolean(customizable),
+      raw_material_sku: String(raw_material_sku || "").trim(),
+    }
+    await saveProductSpecsMap()
+
     const normalized = normalizeProduct(product)
     broadcastLiveStock({
       id: `evt-${Date.now()}-new`,
@@ -1433,27 +1533,31 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       nextImage = resolveBucketImageUrl(nextImage)
     }
 
-    const storedDescription = composeProductDescription(
+    const cleanDescription = String(
       description !== undefined ? description : existingSpec.description,
-      {
-        material_type:
-          material_type !== undefined
-            ? material_type
-            : existingSpec.material_type,
-        size_dimensions:
-          size_dimensions !== undefined
-            ? size_dimensions
-            : existingSpec.size_dimensions,
-        color_design:
-          color_design !== undefined ? color_design : existingSpec.color_design,
-        customizable:
-          customizable !== undefined ? customizable : existingSpec.customizable,
-        raw_material_sku:
-          raw_material_sku !== undefined
-            ? raw_material_sku
-            : existingSpec.raw_material_sku,
-      },
-    )
+    ).trim()
+
+    productSpecsCache[id] = {
+      branch:
+        org_name !== undefined ? normalizeOrgName(org_name) : existingSpec.branch,
+      material_type:
+        material_type !== undefined
+          ? material_type
+          : existingSpec.material_type,
+      size_dimensions:
+        size_dimensions !== undefined
+          ? size_dimensions
+          : existingSpec.size_dimensions,
+      color_design:
+        color_design !== undefined ? color_design : existingSpec.color_design,
+      customizable:
+        customizable !== undefined ? customizable : existingSpec.customizable,
+      raw_material_sku:
+        raw_material_sku !== undefined
+          ? raw_material_sku
+          : existingSpec.raw_material_sku,
+    }
+    await saveProductSpecsMap()
 
     const { data: product, error } = await supabase
       .from("products")
@@ -1461,10 +1565,7 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
         sku: sku?.trim() || existing.sku,
         name: name?.trim() || existing.name,
         category: category?.trim() || existing.category,
-        org_name:
-          org_name !== undefined
-            ? normalizeOrgName(org_name)
-            : normalizeOrgName(existing.org_name),
+        org_name: "Bead Charms",
         price: nextPrice,
         retail: nextPrice,
         cost: nextCost,
@@ -1473,7 +1574,7 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
         min_stock: nextReorder,
         image: nextImage,
         badge: badge !== undefined ? badge.trim() : existing.badge,
-        description: storedDescription,
+        description: cleanDescription,
         status: nextStatus,
         updated_at: new Date().toISOString(),
       })
@@ -1704,11 +1805,15 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
           ? "Low Stock"
           : "Sufficient"
 
+    const finalMatSku = sku?.trim() || `MAT-${Date.now().toString().slice(-4)}`
+    materialBranchesCache[finalMatSku] = normalizeOrgName(org_name)
+    await saveMaterialBranchesMap()
+
     const { data: created, error } = await supabase
       .from("materials")
       .insert({
-        sku: sku?.trim() || `MAT-${Date.now().toString().slice(-4)}`,
-        org_name: normalizeOrgName(org_name),
+        sku: finalMatSku,
+        org_name: "Bead Charms",
         name: name.trim(),
         category: category.trim(),
         stock: numericStock,
@@ -1717,7 +1822,9 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
         supplier: supplier.trim(),
         status,
         audited: composeMaterialAudited("", unit_cost),
-        image: image ? resolveBucketImageUrl(image) : "",
+        image: image
+          ? resolveBucketImageUrl(image)
+          : getProductBucketPublicUrl("bead-mix.jpg"),
       })
       .select("*")
       .single()
@@ -1763,16 +1870,19 @@ app.put("/api/materials/:id", requireAuth, requireAdmin, async (req, res) => {
           ? "Low Stock"
           : "Sufficient"
 
+    const nextMatSku = req.body?.sku?.trim() || existing.sku
+    if (req.body?.org_name !== undefined) {
+      materialBranchesCache[nextMatSku] = normalizeOrgName(req.body.org_name)
+      await saveMaterialBranchesMap()
+    }
+
     const { data: updated, error } = await supabase
       .from("materials")
       .update({
-        sku: req.body?.sku?.trim() || existing.sku,
+        sku: nextMatSku,
         name: req.body?.name?.trim() || existing.name,
         category: req.body?.category?.trim() || existing.category,
-        org_name:
-          req.body?.org_name !== undefined
-            ? normalizeOrgName(req.body.org_name)
-            : normalizeOrgName(existing.org_name),
+        org_name: "Bead Charms",
         stock: nextStock,
         reorder: nextReorder,
         unit: req.body?.unit?.trim() || existing.unit,
@@ -2204,13 +2314,17 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         quantity: qty,
         unitPrice,
         lineTotal,
+        cleanProductName: product.name,
+        cleanProductImage: resolveBucketImageUrl(product.image),
         displayName,
         materialChoice: materialChoice || spec.material_type,
+        sizeChoice: sizeChoice || spec.size_dimensions,
+        colorNote: colorNote || spec.color_design,
       })
     }
 
     const orderOrg = normalizeOrgName(
-      org_name || resolvedItems[0]?.product?.org_name || STUDIO_BRANCHES[0],
+      org_name || resolvedItems[0]?.spec?.branch || STUDIO_BRANCHES[0],
     )
     const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
     const shippingFee = subtotal >= 1000 ? 0 : SHIPPING_FEES[shipping_method]
@@ -2242,6 +2356,12 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       vat_rate: 12,
       vat_amount: vatAmount,
       org_name: orderOrg,
+      item_specs: resolvedItems.map((it) => ({
+        product_id: it.product.id,
+        material_choice: it.materialChoice,
+        size_choice: it.sizeChoice,
+        color_note: it.colorNote,
+      })),
     })
 
     const { data: createdOrder, error: orderErr } = await supabase
@@ -2275,11 +2395,12 @@ app.post("/api/orders", requireAuth, async (req, res) => {
 
     if (orderErr) throw orderErr
 
+    // Store EXACT product.name & public HTTP-200 product_image so Super Admin resolves thumbnails!
     const orderItemsPayload = resolvedItems.map((item) => ({
       order_id: createdOrder.id,
       product_id: item.product.id,
-      product_name: item.displayName,
-      product_image: item.product.image,
+      product_name: item.cleanProductName,
+      product_image: item.cleanProductImage,
       unit_price: item.unitPrice,
       quantity: item.quantity,
       line_total: item.lineTotal,

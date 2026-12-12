@@ -1901,18 +1901,33 @@ export function AdminPortal({
                           return (
                             <div
                               key={`lp-${p.id}`}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-[#fdf0f7] bg-white/75 p-2.5"
+                              className="flex items-center justify-between gap-2.5 rounded-xl border border-[#fdf0f7] bg-white/75 p-2.5"
                             >
-                              <div className="min-w-0">
-                                <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#be185d]">
-                                  Product
-                                </span>
-                                <p className="mt-0.5 truncate text-xs font-bold text-[#4a1936]">
-                                  {p.name}
-                                </p>
-                                <p className="text-[10px] text-[#9d5b7f]">
-                                  {p.sku} · {p.org_name}
-                                </p>
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <img
+                                  src={resolveProductImage(p.image)}
+                                  alt={p.name}
+                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  onError={(e) => {
+                                    if (
+                                      e.currentTarget.src !==
+                                      DEFAULT_PRODUCT_IMAGE
+                                    ) {
+                                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                    }
+                                  }}
+                                />
+                                <div className="min-w-0">
+                                  <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#be185d]">
+                                    Product
+                                  </span>
+                                  <p className="mt-0.5 truncate text-xs font-bold text-[#4a1936]">
+                                    {p.name}
+                                  </p>
+                                  <p className="truncate text-[10px] text-[#9d5b7f]">
+                                    {p.sku} · {p.org_name}
+                                  </p>
+                                </div>
                               </div>
                               <span className={`${b.cls} shrink-0`}>
                                 {b.label}
@@ -1925,18 +1940,33 @@ export function AdminPortal({
                           return (
                             <div
                               key={`lm-${m.id}`}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/70 bg-amber-50/50 p-2.5"
+                              className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50/50 p-2.5"
                             >
-                              <div className="min-w-0">
-                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
-                                  Raw Material
-                                </span>
-                                <p className="mt-0.5 truncate text-xs font-bold text-[#4a1936]">
-                                  {m.name}
-                                </p>
-                                <p className="truncate text-[10px] text-[#9d5b7f]">
-                                  Supplier: {m.supplier}
-                                </p>
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <img
+                                  src={resolveProductImage(m.image)}
+                                  alt={m.name}
+                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  onError={(e) => {
+                                    if (
+                                      e.currentTarget.src !==
+                                      DEFAULT_PRODUCT_IMAGE
+                                    ) {
+                                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                    }
+                                  }}
+                                />
+                                <div className="min-w-0">
+                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
+                                    Raw Material
+                                  </span>
+                                  <p className="mt-0.5 truncate text-xs font-bold text-[#4a1936]">
+                                    {m.name}
+                                  </p>
+                                  <p className="truncate text-[10px] text-[#9d5b7f]">
+                                    Supplier: {m.supplier}
+                                  </p>
+                                </div>
                               </div>
                               <span className={`${b.cls} shrink-0`}>
                                 {b.label}
@@ -2003,10 +2033,38 @@ export function AdminPortal({
                             </div>
                           </td>
                           <td className="table-cell max-w-xs">
-                            <div className="truncate font-medium text-[#4a1936]">
-                              {order.items
-                                .map((i) => `${i.quantity}× ${i.product_name}`)
-                                .join(", ")}
+                            <div className="flex items-center gap-2.5">
+                              {order.items[0] && (
+                                <img
+                                  src={resolveProductImage(
+                                    order.items[0].product_image,
+                                  )}
+                                  alt={order.items[0].product_name}
+                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  onError={(e) => {
+                                    if (
+                                      e.currentTarget.src !==
+                                      DEFAULT_PRODUCT_IMAGE
+                                    ) {
+                                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                    }
+                                  }}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-[#4a1936]">
+                                  {order.items
+                                    .map(
+                                      (i) => `${i.quantity}× ${i.product_name}`,
+                                    )
+                                    .join(", ")}
+                                </div>
+                                {order.items[0]?.material_choice && (
+                                  <div className="truncate text-[10px] text-[#be185d]">
+                                    Material: {order.items[0].material_choice}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td className="table-cell text-[#7c385e]">
@@ -2297,11 +2355,28 @@ export function AdminPortal({
                         return (
                           <tr key={m.id} className="hover:bg-[#fff8fc]">
                             <td className="table-cell">
-                              <div className="font-bold text-[#4a1936]">
-                                {m.name}
-                              </div>
-                              <div className="text-[11px] text-[#9d5b7f]">
-                                {m.sku} · Audited {m.audited}
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={resolveProductImage(m.image)}
+                                  alt={m.name}
+                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  onError={(e) => {
+                                    if (
+                                      e.currentTarget.src !==
+                                      DEFAULT_PRODUCT_IMAGE
+                                    ) {
+                                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                    }
+                                  }}
+                                />
+                                <div>
+                                  <div className="font-bold text-[#4a1936]">
+                                    {m.name}
+                                  </div>
+                                  <div className="text-[11px] text-[#9d5b7f]">
+                                    {m.sku} · Audited {m.audited}
+                                  </div>
+                                </div>
                               </div>
                             </td>
                             <td className="table-cell">
@@ -2667,20 +2742,55 @@ export function AdminPortal({
                               {order.customer_email}
                             </div>
                           </td>
-                          <td className="table-cell max-w-[220px]">
-                            <div className="font-semibold text-[#4a1936]">
-                              {order.items.reduce((s, i) => s + i.quantity, 0)}{" "}
-                              item(s)
-                            </div>
-                            <div
-                              className="truncate text-[10px] text-[#9d5b7f]"
-                              title={order.items
-                                .map((i) => i.product_name)
-                                .join(", ")}
-                            >
-                              {order.items
-                                .map((i) => i.material_choice || i.product_name)
-                                .join(", ")}
+                          <td className="table-cell max-w-[240px]">
+                            <div className="flex items-center gap-2.5">
+                              {order.items[0] && (
+                                <img
+                                  src={resolveProductImage(
+                                    order.items[0].product_image,
+                                  )}
+                                  alt={order.items[0].product_name}
+                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  onError={(e) => {
+                                    if (
+                                      e.currentTarget.src !==
+                                      DEFAULT_PRODUCT_IMAGE
+                                    ) {
+                                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                    }
+                                  }}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-[#4a1936]">
+                                  {order.items
+                                    .map(
+                                      (i) => `${i.quantity}× ${i.product_name}`,
+                                    )
+                                    .join(", ")}
+                                </div>
+                                <div
+                                  className="truncate text-[10px] text-[#be185d]"
+                                  title={order.items
+                                    .map(
+                                      (i) =>
+                                        i.material_choice || i.product_name,
+                                    )
+                                    .join(", ")}
+                                >
+                                  {order.items.reduce(
+                                    (s, i) => s + i.quantity,
+                                    0,
+                                  )}{" "}
+                                  pcs ·{" "}
+                                  {order.items
+                                    .map(
+                                      (i) =>
+                                        i.material_choice || "Studio Craft",
+                                    )
+                                    .join(", ")}
+                                </div>
+                              </div>
                             </div>
                           </td>
                           <td className="table-cell">
@@ -2828,26 +2938,44 @@ export function AdminPortal({
                         key={tx.id}
                         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fce4f1] bg-white/80 px-4 py-3 text-xs shadow-sm transition hover:bg-[#fff8fc]"
                       >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                                tx.badge === "SOLD"
-                                  ? "bg-[#fde7f3] text-[#be185d]"
-                                  : tx.badge === "RESTORED"
-                                    ? "bg-rose-100 text-rose-700"
-                                    : "bg-emerald-100 text-emerald-700"
-                              }`}
-                            >
-                              {tx.badge}
-                            </span>
-                            <span className="font-bold text-[#4a1936]">
-                              {tx.title}
-                            </span>
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          {tx.order.items[0] && (
+                            <img
+                              src={resolveProductImage(
+                                tx.order.items[0].product_image,
+                              )}
+                              alt={tx.order.items[0].product_name}
+                              className="size-11 shrink-0 rounded-xl object-cover"
+                              onError={(e) => {
+                                if (
+                                  e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE
+                                ) {
+                                  e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                }
+                              }}
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  tx.badge === "SOLD"
+                                    ? "bg-[#fde7f3] text-[#be185d]"
+                                    : tx.badge === "RESTORED"
+                                      ? "bg-rose-100 text-rose-700"
+                                      : "bg-emerald-100 text-emerald-700"
+                                }`}
+                              >
+                                {tx.badge}
+                              </span>
+                              <span className="font-bold text-[#4a1936]">
+                                {tx.title}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#9d5b7f]">
+                              {tx.detail}
+                            </p>
                           </div>
-                          <p className="text-[11px] text-[#9d5b7f]">
-                            {tx.detail}
-                          </p>
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -3076,11 +3204,27 @@ export function AdminPortal({
                               }`}
                             >
                               <td className="table-cell font-bold text-[#4a1936]">
-                                <div className="flex items-center gap-2">
-                                  <span>{p.name}</span>
-                                  <span className="text-[11px] font-normal text-[#9d5b7f]">
-                                    ({p.sku})
-                                  </span>
+                                <div className="flex items-center gap-2.5">
+                                  <img
+                                    src={resolveProductImage(p.image)}
+                                    alt={p.name}
+                                    className="size-10 shrink-0 rounded-lg object-cover"
+                                    onError={(e) => {
+                                      if (
+                                        e.currentTarget.src !==
+                                        DEFAULT_PRODUCT_IMAGE
+                                      ) {
+                                        e.currentTarget.src =
+                                          DEFAULT_PRODUCT_IMAGE
+                                      }
+                                    }}
+                                  />
+                                  <div>
+                                    <span>{p.name}</span>{" "}
+                                    <span className="text-[11px] font-normal text-[#9d5b7f]">
+                                      ({p.sku})
+                                    </span>
+                                  </div>
                                   {isLiveFlash && lastDelta !== undefined && (
                                     <span
                                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -3182,10 +3326,28 @@ export function AdminPortal({
                           return (
                             <tr key={m.id} className="hover:bg-[#fff8fc]">
                               <td className="table-cell font-bold text-[#4a1936]">
-                                {m.name}{" "}
-                                <span className="font-normal text-[#9d5b7f]">
-                                  ({m.sku})
-                                </span>
+                                <div className="flex items-center gap-2.5">
+                                  <img
+                                    src={resolveProductImage(m.image)}
+                                    alt={m.name}
+                                    className="size-10 shrink-0 rounded-lg object-cover"
+                                    onError={(e) => {
+                                      if (
+                                        e.currentTarget.src !==
+                                        DEFAULT_PRODUCT_IMAGE
+                                      ) {
+                                        e.currentTarget.src =
+                                          DEFAULT_PRODUCT_IMAGE
+                                      }
+                                    }}
+                                  />
+                                  <div>
+                                    {m.name}{" "}
+                                    <span className="font-normal text-[#9d5b7f]">
+                                      ({m.sku})
+                                    </span>
+                                  </div>
+                                </div>
                               </td>
                               <td className="table-cell">
                                 <div className="font-semibold text-[#be185d]">
@@ -3778,11 +3940,33 @@ export function AdminPortal({
                         slicePage(reportOrders, reportLedgerPage).map((o) => (
                           <tr key={o.id} className="hover:bg-[#fff8fc]">
                             <td className="table-cell">
-                              <div className="font-bold text-[#4a1936]">
-                                {o.order_number}
-                              </div>
-                              <div className="text-[10px] font-semibold text-[#be185d]">
-                                {o.org_name}
+                              <div className="flex items-center gap-2.5">
+                                {o.items[0] && (
+                                  <img
+                                    src={resolveProductImage(
+                                      o.items[0].product_image,
+                                    )}
+                                    alt={o.items[0].product_name}
+                                    className="size-9 shrink-0 rounded-lg object-cover"
+                                    onError={(e) => {
+                                      if (
+                                        e.currentTarget.src !==
+                                        DEFAULT_PRODUCT_IMAGE
+                                      ) {
+                                        e.currentTarget.src =
+                                          DEFAULT_PRODUCT_IMAGE
+                                      }
+                                    }}
+                                  />
+                                )}
+                                <div>
+                                  <div className="font-bold text-[#4a1936]">
+                                    {o.order_number}
+                                  </div>
+                                  <div className="text-[10px] font-semibold text-[#be185d]">
+                                    {o.items[0]?.product_name || o.org_name}
+                                  </div>
+                                </div>
                               </div>
                             </td>
                             <td className="table-cell text-[#9d5b7f]">
@@ -4392,11 +4576,32 @@ export function AdminPortal({
                 {selectedOrder.items.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2"
+                    className="flex items-center justify-between gap-3"
                   >
-                    <span>
-                      <strong>{item.product_name}</strong> × {item.quantity}
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={resolveProductImage(item.product_image)}
+                        alt={item.product_name}
+                        className="size-10 shrink-0 rounded-lg object-cover"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                          }
+                        }}
+                      />
+                      <div>
+                        <span className="block font-bold text-[#4a1936]">
+                          {item.product_name} × {item.quantity}
+                        </span>
+                        {item.material_choice && (
+                          <span className="text-[11px] font-semibold text-[#be185d]">
+                            Material: {item.material_choice}
+                            {item.size_choice ? ` · ${item.size_choice}` : ""}
+                            {item.color_note ? ` · ${item.color_note}` : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <strong>₱{item.line_total.toFixed(2)}</strong>
                   </div>
                 ))}

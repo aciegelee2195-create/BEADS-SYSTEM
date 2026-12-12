@@ -83,7 +83,7 @@ INSERT INTO public.suppliers (
 VALUES
   (
     'SUP-001',
-    'MiniLikha Main Studio (QC)',
+    'Bead Charms',
     'Manila Miyuki & Glass Bead Co.',
     'Clarisse Tan',
     'orders@manilabeadco.ph',
@@ -98,7 +98,7 @@ VALUES
   ),
   (
     'SUP-002',
-    'MiniLikha Main Studio (QC)',
+    'Bead Charms',
     'TerraCraft Clay & Kiln Supplies PH',
     'Marco Villanueva',
     'supply@terracraftph.com',
@@ -113,7 +113,7 @@ VALUES
   ),
   (
     'SUP-003',
-    'MiniLikha Pasig Craft Hub',
+    'Bead Charms',
     'PolyPastel Studio Imports',
     'Hannah Soriano',
     'hello@polypastel.ph',
@@ -128,7 +128,7 @@ VALUES
   ),
   (
     'SUP-004',
-    'MiniLikha Main Studio (QC)',
+    'Bead Charms',
     'Tintin Bazar',
     'Wholesale Sales & RFQ Desk',
     'sales@tintinbazar.com',
@@ -143,7 +143,7 @@ VALUES
   ),
   (
     'SUP-005',
-    'MiniLikha Makati Pop-Up',
+    'Bead Charms',
     'BloomPack Eco Studio Packaging',
     'Jerome Bautista',
     'sales@bloompack.ph',
@@ -158,7 +158,7 @@ VALUES
   ),
   (
     'SUP-006',
-    'MiniLikha Pasig Craft Hub',
+    'Bead Charms',
     'SparkleCharm Craft Findings',
     'Alyssa Bautista',
     'accessories.supplier@minilikha.ph',
@@ -173,7 +173,7 @@ VALUES
   ),
   (
     'SUP-007',
-    'MiniLikha Makati Pop-Up',
+    'Bead Charms',
     'LuxePearl & Crystal Palawan',
     'Patricia Mendoza',
     'wholesale@luxepearl.ph',

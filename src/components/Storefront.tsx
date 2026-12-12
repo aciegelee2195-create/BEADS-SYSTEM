@@ -1767,6 +1767,17 @@ export function Storefront({
                                 <p className="font-semibold text-[#4a1936]">
                                   {item.product_name}
                                 </p>
+                                {item.material_choice && (
+                                  <p className="text-[11px] font-semibold text-[#be185d]">
+                                    Material: {item.material_choice}
+                                    {item.size_choice
+                                      ? ` · ${item.size_choice}`
+                                      : ""}
+                                    {item.color_note
+                                      ? ` · ${item.color_note}`
+                                      : ""}
+                                  </p>
+                                )}
                                 <p className="text-xs text-[#9d5b7f]">
                                   ₱{item.unit_price.toFixed(2)} × {item.quantity}
                                 </p>
@@ -2383,9 +2394,29 @@ export function Storefront({
               )}
               <div className="receipt-lines">
                 {receipt.items.map((item) => (
-                  <div key={item.id}>
-                    <span>
-                      {item.product_name} × {item.quantity}
+                  <div key={item.id} className="items-center gap-2.5">
+                    <span className="flex items-center gap-2">
+                      <img
+                        src={resolveProductImage(item.product_image)}
+                        alt={item.product_name}
+                        className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                          }
+                        }}
+                      />
+                      <span>
+                        <strong className="block text-xs text-[#4a1936]">
+                          {item.product_name} × {item.quantity}
+                        </strong>
+                        {item.material_choice && (
+                          <small className="block text-[10px] text-[#be185d]">
+                            Material: {item.material_choice}
+                            {item.size_choice ? ` · ${item.size_choice}` : ""}
+                          </small>
+                        )}
+                      </span>
                     </span>
                     <strong>₱{item.line_total.toFixed(2)}</strong>
                   </div>
