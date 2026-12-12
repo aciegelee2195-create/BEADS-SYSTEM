@@ -54,16 +54,14 @@ const paymentStatuses: PaymentStatus[] = [
 ]
 
 const rawMaterialCategories = [
-  "Terracotta Clay",
-  "Polymer Clay",
-  "Air-Dry Clay",
-  "Glass Beads",
-  "Pearls",
-  "Crystals",
-  "Acrylic Beads",
-  "Hardware & Findings",
+  "Woods",
+  "Plastic",
+  "Glass",
+  "Acrylic",
+  "Natural Organic",
+  "Metal",
+  "Recycled",
   "Cords & Wire",
-  "Paints & Sealers",
   "Studio Tools",
   "Packaging",
 ]
@@ -2109,7 +2107,7 @@ export function AdminPortal({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                    Finished Beadwork &amp; Clay Crafts (Customizable Storefront Catalog)
+                    Finished Beadwork Catalog (Woods · Plastic · Glass · Acrylic · Natural Organic · Metal · Recycled)
                   </p>
                   <h1 className="text-2xl font-bold text-[#4a1936]">
                     Finished Products
@@ -2165,7 +2163,7 @@ export function AdminPortal({
                       <tr>
                         <th className="product-cell">Finished Product</th>
                         <th className="product-cell">Branch &amp; Category</th>
-                        <th className="product-cell">Material, Size &amp; Color</th>
+                        <th className="product-cell">Made Of, Size &amp; Color</th>
                         <th className="product-cell">Cost / Price</th>
                         <th className="product-cell">Stock &amp; Threshold</th>
                         <th className="product-cell">Actions</th>
@@ -2293,7 +2291,7 @@ export function AdminPortal({
                     Studio Crafting Supplies (`materials` Table · Linked to Suppliers &amp; Production)
                   </p>
                   <h1 className="text-2xl font-bold text-[#4a1936]">
-                    Raw Materials &amp; Clay/Bead Supplies
+                    Raw Bead Materials &amp; Studio Supplies
                   </h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -4906,7 +4904,7 @@ export function AdminPortal({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
-                  Base Bead / Clay Material Type
+                  Made Of (Base Bead Material)
                   <select
                     name="material_type"
                     className="form-input"
@@ -4917,7 +4915,7 @@ export function AdminPortal({
                   >
                     {CUSTOM_MATERIAL_OPTIONS.map((m) => (
                       <option key={m.name} value={m.name}>
-                        {m.name}
+                        {m.name} — {m.subtitle}
                       </option>
                     ))}
                   </select>
@@ -5096,11 +5094,11 @@ export function AdminPortal({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
-                  Material Category
+                  Material Category (Made Of)
                   <select
                     name="category"
                     className="form-input"
-                    defaultValue={editingMaterial?.category || "Terracotta Clay"}
+                    defaultValue={editingMaterial?.category || "Glass"}
                   >
                     {rawMaterialCategories.map((c) => (
                       <option key={c} value={c}>

@@ -99,17 +99,17 @@ VALUES
   (
     'SUP-002',
     'Bead Charms',
-    'TerraCraft Clay & Kiln Supplies PH',
+    'EcoTimber & Recycled Bead Crafts PH',
     'Marco Villanueva',
-    'supply@terracraftph.com',
+    'supply@ecotimberbeads.ph',
     '(0918) 933-1024',
     '82 Shoe Ave., Sta. Elena, Marikina City',
-    'https://www.terracraftph.com',
-    'Terracotta Clay Blocks, Matte Air-Dry Clay, Satin Glaze & UV Sealers',
-    'Bank Transfer / GCash (50% deposit on bulk clay blocks)',
+    'https://www.ecotimberbeads.ph',
+    'Woods (Carved Acacia & Coconut Beads), Recycled Sea-Glass & Upcycled Beads',
+    'Bank Transfer / GCash (50% deposit on bulk wood & recycled lots)',
     4,
     'Active',
-    'Artisan-grade terracotta and air-dry sculpting clay blocks for handcrafted bead charms.'
+    'Sustainably carved Philippine wood beads and frosted recycled sea-glass beads.'
   ),
   (
     'SUP-003',
@@ -120,11 +120,11 @@ VALUES
     '(0917) 554-0982',
     '29 East Capitol Drive, Kapitolyo, Pasig City',
     'https://www.polypastel.ph',
-    'Polymer Clay Conditioning Bars, Pastel Acrylic Flower Beads, Sculpting Tools',
+    'Acrylic Flower Beads, Lightweight Plastic Alphabet & Pony Beads',
     'GCash / Bank Transfer / COD',
     2,
     'Active',
-    'Supplies pastel polymer clay bars, alphabet beads, and floral resin accents.'
+    'Supplies glossy acrylic flower beads and lightweight plastic pony & letter beads.'
   ),
   (
     'SUP-004',

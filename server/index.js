@@ -47,13 +47,40 @@ const SHIPPING_FEES = {
 }
 
 const MATERIAL_PRICE_DELTAS = {
-  "Japanese Glass Seed Beads": 0,
-  "Pastel Acrylic & Resin Beads": 0,
-  "Air-Dry Clay (Matte Pastel)": 20,
-  "Polymer Clay (Hand-Sculpted)": 25,
-  "Terracotta Clay (Artisan Fired)": 30,
-  "Freshwater Pearl": 65,
-  "Rose Quartz & Natural Crystal": 80,
+  Glass: 0,
+  Acrylic: 0,
+  Plastic: 0,
+  Woods: 15,
+  Recycled: 20,
+  Metal: 45,
+  "Natural Organic": 65,
+}
+
+function normalizeMaterialLabel(raw = "") {
+  const s = String(raw || "").trim()
+  if (!s) return ""
+  if (s in MATERIAL_PRICE_DELTAS) return s
+  const low = s.toLowerCase()
+  if (low.includes("wood") || low.includes("cocoa") || low.includes("terracotta"))
+    return "Woods"
+  if (low.includes("plastic") || low.includes("letter") || low.includes("polymer"))
+    return "Plastic"
+  if (low.includes("recycl") || low.includes("sea") || low.includes("air-dry"))
+    return "Recycled"
+  if (low.includes("metal") || low.includes("gold") || low.includes("alloy"))
+    return "Metal"
+  if (
+    low.includes("natural") ||
+    low.includes("organic") ||
+    low.includes("pearl") ||
+    low.includes("shell") ||
+    low.includes("quartz") ||
+    low.includes("crystal")
+  )
+    return "Natural Organic"
+  if (low.includes("acrylic") || low.includes("pastel") || low.includes("resin"))
+    return "Acrylic"
+  return "Glass"
 }
 
 function normalizeOrgName(raw) {
@@ -68,7 +95,7 @@ function normalizeOrgName(raw) {
 // Suppliers Store (`public.suppliers` PostgreSQL Table + Storage Fallback)
 // ============================================================================
 const DATA_BUCKET = "minilikha-data"
-const SUPPLIERS_OBJECT = "suppliers-v2.json"
+const SUPPLIERS_OBJECT = "suppliers-v3.json"
 const PRODUCT_SPECS_OBJECT = "product-specs.json"
 const MATERIAL_BRANCHES_OBJECT = "material-branches.json"
 let suppliersCache = null
@@ -103,24 +130,24 @@ const DEFAULT_SUPPLIERS = [
   {
     id: "11111111-1111-4111-8111-111111111002",
     code: "SUP-002",
-    name: "TerraCraft Clay & Kiln Supplies PH",
+    name: "EcoTimber & Recycled Bead Crafts PH",
     contact_person: "Marco Villanueva",
-    email: "supply@terracraftph.com",
+    email: "supply@ecotimberbeads.ph",
     phone: "(0918) 933-1024",
     address: "82 Shoe Ave., Sta. Elena, Marikina City",
-    platform_link: "https://www.terracraftph.com",
+    platform_link: "https://www.ecotimberbeads.ph",
     material_focus:
-      "Terracotta Clay Blocks, Matte Air-Dry Clay, Satin Glaze & UV Sealers",
+      "Woods (Carved Acacia & Coconut Beads), Recycled Sea-Glass & Upcycled Beads",
     materials_supplied:
-      "Terracotta Clay Blocks, Matte Air-Dry Clay, Satin Glaze & UV Sealers",
-    payment_terms: "Bank Transfer / GCash (50% deposit on bulk clay blocks)",
+      "Woods (Carved Acacia & Coconut Beads), Recycled Sea-Glass & Upcycled Beads",
+    payment_terms: "Bank Transfer / GCash (50% deposit on bulk wood & recycled lots)",
     org_name: "MiniLikha Main Studio (QC)",
     lead_time_days: 4,
     status: "Active",
     notes:
-      "Artisan-grade terracotta and air-dry sculpting clay blocks for handcrafted bead charms.",
+      "Sustainably carved Philippine wood beads and frosted recycled sea-glass beads.",
     created_at: "2023-02-10T08:00:00.000Z",
-    updated_at: "2026-12-12T06:16:00.000Z",
+    updated_at: "2026-12-12T06:35:00.000Z",
   },
   {
     id: "11111111-1111-4111-8111-111111111003",
@@ -132,17 +159,17 @@ const DEFAULT_SUPPLIERS = [
     address: "29 East Capitol Drive, Kapitolyo, Pasig City",
     platform_link: "https://www.polypastel.ph",
     material_focus:
-      "Polymer Clay Conditioning Bars, Pastel Acrylic Flower Beads, Sculpting Tools",
+      "Acrylic Flower Beads, Lightweight Plastic Alphabet & Pony Beads",
     materials_supplied:
-      "Polymer Clay Conditioning Bars, Pastel Acrylic Flower Beads, Sculpting Tools",
+      "Acrylic Flower Beads, Lightweight Plastic Alphabet & Pony Beads",
     payment_terms: "GCash / Bank Transfer / COD",
     org_name: "MiniLikha Pasig Craft Hub",
     lead_time_days: 2,
     status: "Active",
     notes:
-      "Supplies pastel polymer clay bars, alphabet beads, and floral resin accents.",
+      "Supplies glossy acrylic flower beads and lightweight plastic pony & letter beads.",
     created_at: "2023-04-05T08:00:00.000Z",
-    updated_at: "2026-12-12T06:16:00.000Z",
+    updated_at: "2026-12-12T06:35:00.000Z",
   },
   {
     id: "11111111-1111-4111-8111-111111111004",
@@ -493,17 +520,7 @@ const ORDER_META_RE = /^\[\[META:([\s\S]*?)\]\]\n?/
 const CANCEL_PREFIX_RE = /^\[\[CANCEL_REASON:([\s\S]*?)\]\]\n?/
 
 function inferDefaultMaterial(category = "", name = "") {
-  const text = `${category} ${name}`.toLowerCase()
-  if (text.includes("terracotta")) return "Terracotta Clay (Artisan Fired)"
-  if (text.includes("polymer") || text.includes("clay"))
-    return "Polymer Clay (Hand-Sculpted)"
-  if (text.includes("air-dry")) return "Air-Dry Clay (Matte Pastel)"
-  if (text.includes("pearl")) return "Freshwater Pearl"
-  if (text.includes("quartz") || text.includes("crystal"))
-    return "Rose Quartz & Natural Crystal"
-  if (text.includes("pastel") || text.includes("acrylic") || text.includes("kit"))
-    return "Pastel Acrylic & Resin Beads"
-  return "Japanese Glass Seed Beads"
+  return normalizeMaterialLabel(`${category} ${name}`) || "Glass"
 }
 
 function inferDefaultSize(category = "") {
@@ -547,10 +564,11 @@ function extractProductSpec(row) {
           : fallbackBranch),
     ),
     description: cleanDesc,
-    material_type:
+    material_type: normalizeMaterialLabel(
       stored.material_type ||
-      parsed.material_type ||
-      inferDefaultMaterial(row?.category, row?.name),
+        parsed.material_type ||
+        inferDefaultMaterial(row?.category, row?.name),
+    ),
     size_dimensions:
       stored.size_dimensions ||
       parsed.size_dimensions ||
@@ -811,8 +829,9 @@ function normalizeOrder(o, items = []) {
       return {
         ...i,
         product_name: cleanBaseName,
-        material_choice:
+        material_choice: normalizeMaterialLabel(
           metaSpec.material_choice || parsed.material_choice || "",
+        ),
         size_choice: metaSpec.size_choice || parsed.size_choice || "",
         color_note: metaSpec.color_note || parsed.color_note || "",
         product_image: resolveBucketImageUrl(i.product_image),
@@ -855,14 +874,14 @@ async function adjustLinkedRawMaterialStock(materialHint, skuHint, orgName, delt
     }
     if (!target && hint) {
       const keywords = [
-        ["terracotta", "terracotta"],
-        ["polymer", "polymer"],
-        ["air-dry", "air-dry"],
-        ["pearl", "pearl"],
-        ["quartz", "quartz"],
-        ["crystal", "quartz"],
+        ["wood", "wood"],
+        ["plastic", "plastic"],
+        ["recycl", "recycl"],
+        ["metal", "metal"],
+        ["natural", "natural"],
+        ["organic", "organic"],
         ["acrylic", "acrylic"],
-        ["glass", "seed"],
+        ["glass", "glass"],
       ]
       for (const [trigger, matchWord] of keywords) {
         if (hint.includes(trigger)) {

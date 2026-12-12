@@ -820,7 +820,7 @@ export function Storefront({
   return (
     <div className="store-page">
       <div className="announcement">
-        Customizable Bead &amp; Clay Crafts · Free shipping on orders over ₱1,000 (excl. 12% VAT)
+        Customizable Bead Materials (Woods · Plastic · Glass · Acrylic · Natural Organic · Metal · Recycled) · Free shipping over ₱1,000
       </div>
       <header className="site-header">
         <button
@@ -902,7 +902,7 @@ export function Storefront({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search charms, terracotta/polymer clay, pearls, beads..."
+              placeholder="Search woods, plastic, glass, acrylic, natural organic, metal, recycled..."
               aria-label="Search products"
             />
             <button
@@ -926,9 +926,9 @@ export function Storefront({
               big joy.
             </h1>
             <p className="hero-text">
-              Custom beadwork, artisan clay charms, and DIY craft kits — choose
-              your favorite glass beads, freshwater pearls, rose quartz, or
-              hand-sculpted clay.
+              Custom beadwork, playful charms, and DIY craft kits — choose what
+              your piece is made of: Glass, Acrylic, Plastic, Woods, Recycled,
+              Metal, or Natural Organic beads.
             </p>
             <a className="primary-button hero-button" href="#shop">
               Customize &amp; shop <Icon name="arrow" size={19} />
@@ -959,8 +959,8 @@ export function Storefront({
         <section className="shop-section" id="shop">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Customizable Bead &amp; Clay Studio</p>
-              <h2>Pick your piece &amp; choose your material</h2>
+              <p className="eyebrow">Customizable Beadwork Studio</p>
+              <h2>Pick your piece &amp; choose what it&apos;s made of</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-xs font-bold text-[#6b274e]">
@@ -1073,7 +1073,7 @@ export function Storefront({
                           </p>
                           <h3>{product.name}</h3>
                           <p className="mt-1 text-[11px] font-medium text-[#9d5b7f]">
-                            Base: {product.material_type} · {product.size_dimensions}
+                            Made of: <strong className="text-[#6b274e]">{product.material_type}</strong> · {product.size_dimensions}
                           </p>
                           <p className="mt-0.5 text-[10px] font-semibold text-[#be185d]">
                             {product.org_name}
@@ -1125,8 +1125,8 @@ export function Storefront({
 
         <section className="store-benefits" aria-label="Why shop with MiniLikha">
           <article>
-            <strong>Custom bead &amp; clay materials</strong>
-            <span>Choose glass beads, pearls, quartz, or artisan clay</span>
+            <strong>7 specific bead materials</strong>
+            <span>Woods, Plastic, Glass, Acrylic, Natural Organic, Metal &amp; Recycled</span>
           </article>
           <article>
             <strong>Official 12% VAT receipts</strong>
@@ -1149,12 +1149,14 @@ export function Storefront({
           </div>
           <div className="faq-list">
             <details>
-              <summary>How do customizable bead &amp; clay materials work?</summary>
+              <summary>What materials are MiniLikha bead products made of?</summary>
               <p>
-                Click “Customize &amp; Add” on any product to choose your
-                preferred material—such as Japanese Glass Seed Beads, Polymer
-                Clay, Terracotta Clay, Air-Dry Clay, Freshwater Pearl, or Rose
-                Quartz—along with size and color notes.
+                Click “Customize &amp; Add” on any product to choose what your
+                beadwork is made of: <strong>Woods</strong>,{" "}
+                <strong>Plastic</strong>, <strong>Glass</strong>,{" "}
+                <strong>Acrylic</strong>, <strong>Natural Organic</strong>{" "}
+                (freshwater pearl, shell &amp; stone), <strong>Metal</strong>,
+                or <strong>Recycled</strong> eco beads.
               </p>
             </details>
             <details>
@@ -1176,7 +1178,7 @@ export function Storefront({
         </section>
 
         <section className="customer-note">
-          <p>“Being able to pick freshwater pearls and polymer clay charms made my bracelet truly one-of-a-kind!”</p>
+          <p>“Being able to choose Natural Organic pearls, Recycled sea-glass, or Carved Woods made my bracelet truly one-of-a-kind!”</p>
           <span>— Mara, verified customer</span>
         </section>
       </main>
@@ -1248,13 +1250,13 @@ export function Storefront({
                   </p>
                   <p className="mt-0.5 text-[#7c385e]">
                     {customizingProduct.description ||
-                      "Handcrafted to order with your chosen bead or clay material."}
+                      "Handcrafted to order in your chosen bead material."}
                   </p>
                 </div>
               </div>
 
               <fieldset className="payment-options">
-                <legend>1. Choose Your Bead / Clay Material *</legend>
+                <legend>1. Made Of — Choose Bead Material *</legend>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {CUSTOM_MATERIAL_OPTIONS.map((opt) => (
                     <label
@@ -1273,9 +1275,12 @@ export function Storefront({
                       />
                       <span>
                         <strong className="block text-xs">{opt.name}</strong>
-                        <small className="text-[11px] text-[#be185d]">
+                        <small className="block text-[10px] font-normal text-[#7c385e]">
+                          {opt.subtitle}
+                        </small>
+                        <small className="text-[11px] font-semibold text-[#be185d]">
                           {opt.priceDelta > 0
-                            ? `+₱${opt.priceDelta.toFixed(2)} artisan upgrade`
+                            ? `+₱${opt.priceDelta.toFixed(2)} material upgrade`
                             : "Included in base price"}
                         </small>
                       </span>

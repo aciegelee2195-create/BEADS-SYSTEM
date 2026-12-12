@@ -10,39 +10,46 @@ export type StudioBranch = (typeof STUDIO_BRANCHES)[number] | string
 
 export const CUSTOM_MATERIAL_OPTIONS = [
   {
-    name: "Japanese Glass Seed Beads",
+    name: "Glass",
+    subtitle: "Japanese seed & lampwork glass beads",
     priceDelta: 0,
-    rawCategory: "Glass Beads",
+    rawCategory: "Glass",
   },
   {
-    name: "Pastel Acrylic & Resin Beads",
+    name: "Acrylic",
+    subtitle: "Glossy pastel & floral acrylic beads",
     priceDelta: 0,
-    rawCategory: "Acrylic Beads",
+    rawCategory: "Acrylic",
   },
   {
-    name: "Air-Dry Clay (Matte Pastel)",
+    name: "Plastic",
+    subtitle: "Lightweight pony & alphabet plastic beads",
+    priceDelta: 0,
+    rawCategory: "Plastic",
+  },
+  {
+    name: "Woods",
+    subtitle: "Hand-carved natural acacia & coconut wood",
+    priceDelta: 15,
+    rawCategory: "Woods",
+  },
+  {
+    name: "Recycled",
+    subtitle: "Eco upcycled sea-glass & recycled resin beads",
     priceDelta: 20,
-    rawCategory: "Air-Dry Clay",
+    rawCategory: "Recycled",
   },
   {
-    name: "Polymer Clay (Hand-Sculpted)",
-    priceDelta: 25,
-    rawCategory: "Polymer Clay",
+    name: "Metal",
+    subtitle: "18K gold-plated, silver & stainless metal beads",
+    priceDelta: 45,
+    rawCategory: "Metal",
   },
   {
-    name: "Terracotta Clay (Artisan Fired)",
-    priceDelta: 30,
-    rawCategory: "Terracotta Clay",
-  },
-  {
-    name: "Freshwater Pearl",
+    name: "Natural Organic",
+    subtitle: "Freshwater pearl, mother-of-pearl shell & stone",
     priceDelta: 65,
-    rawCategory: "Pearls",
-  },
-  {
-    name: "Rose Quartz & Natural Crystal",
-    priceDelta: 80,
-    rawCategory: "Crystals",
+    rawCategory: "Natural Organic",
   },
 ] as const
 
