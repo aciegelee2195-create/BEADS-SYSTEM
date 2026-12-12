@@ -4,17 +4,31 @@ import {
   HERO_BUCKET_IMAGE,
   api,
   getLiveStreamUrl,
+  getStoredToken,
   resolveProductImage,
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
-import type {
-  Order,
-  OrderStatus,
-  PaymentMethod,
-  Product,
-  ShippingMethod,
-  User,
+import {
+  CUSTOM_MATERIAL_OPTIONS,
+  STUDIO_BRANCHES,
+  VAT_RATE,
+  type Order,
+  type OrderStatus,
+  type PaymentMethod,
+  type Product,
+  type ShippingMethod,
+  type User,
 } from "../types"
+
+type CartLine = {
+  key: string
+  productId: number
+  quantity: number
+  materialChoice: string
+  priceDelta: number
+  sizeChoice: string
+  colorNote: string
+}
 
 const shippingOptions: Record<
   ShippingMethod,
@@ -37,6 +51,14 @@ const categories = [
   "DIY Kits",
 ]
 
+const colorPresets = [
+  "Blush Pink & Gold Clasp",
+  "Sakura Rose & Ivory",
+  "Lavender Cream Pastel",
+  "Warm Terracotta Sunset",
+  "Mint & Buttercream",
+]
+
 const orderTabs: ("All" | OrderStatus)[] = [
   "All",
   "Pending",
@@ -49,11 +71,24 @@ const orderTabs: ("All" | OrderStatus)[] = [
 const cancellationReasons = [
   "Need to change delivery address or phone number",
   "Want to change payment method",
-  "Want to modify items or quantity",
+  "Want to modify items or material customization",
   "Ordered by mistake / duplicate order",
   "Changed my mind",
   "Other reason",
 ]
+
+function getSizeChoicesForCategory(category: string, fallback: string): string[] {
+  if (category === "Necklaces") {
+    return ["38cm Choker", "42cm Standard", "46cm Relaxed"]
+  }
+  if (category === "Bracelets") {
+    return ["15cm Petite", "16.5cm Standard", "18cm Relaxed"]
+  }
+  if (category === "Charms") {
+    return ["3.5cm Gold Clasp", "4.5cm Keyring Clasp", "Phone Strap Loop"]
+  }
+  return Array.from(new Set([fallback || "Standard Studio Pack", "Gift Box Upgrade"]))
+}
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -146,6 +181,7 @@ export function Storefront({
   const [orderTab, setOrderTab] = useState<"All" | OrderStatus>("All")
 
   const [activeCategory, setActiveCategory] = useState("All")
+  const [activeBranch, setActiveBranch] = useState("All")
   const [query, setQuery] = useState("")
   const [shopPage, setShopPage] = useState(1)
   const [ordersPage, setOrdersPage] = useState(1)
@@ -159,6 +195,18 @@ export function Storefront({
   const [submittingOrder, setSubmittingOrder] = useState(false)
   const [checkoutError, setCheckoutError] = useState("")
 
+  // Product Material Customizer Modal
+  const [customizingProduct, setCustomizingProduct] = useState<Product | null>(
+    null,
+  )
+  const [selectedMaterial, setSelectedMaterial] = useState<string>(
+    CUSTOM_MATERIAL_OPTIONS[0].name,
+  )
+  const [selectedSize, setSelectedSize] = useState<string>("16.5cm Standard")
+  const [selectedColor, setSelectedColor] = useState<string>(colorPresets[0])
+  const [customCharmText, setCustomCharmText] = useState<string>("")
+  const [customQty, setCustomQty] = useState<number>(1)
+
   const [checkoutDetails, setCheckoutDetails] = useState({
     name: user?.name || "",
     street: user?.street || "",
@@ -168,6 +216,7 @@ export function Storefront({
     postalCode: user?.postal_code || "",
     landmark: user?.landmark || "",
     phone: user?.phone || "",
+    org_name: STUDIO_BRANCHES[0] as string,
     payment: "GCash" as PaymentMethod,
     bank: "BDO",
     paymentReference: "",
@@ -187,7 +236,7 @@ export function Storefront({
   const [submittingCancel, setSubmittingCancel] = useState(false)
   const [cancelError, setCancelError] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
-  const [cart, setCart] = useState<Record<number, number>>({})
+  const [cartLines, setCartLines] = useState<CartLine[]>([])
   const [liveConnected, setLiveConnected] = useState(false)
   const [buyerSessionId] = useState(() => {
     const existing = sessionStorage.getItem("minilikha_buyer_session")
@@ -200,18 +249,31 @@ export function Storefront({
 
   // Inline auth modal when a guest tries to checkout or view orders
   const [authModalOpen, setAuthModalOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<"login" | "register">("login")
+  const [authMode, setAuthMode] = useState<"login" | "register" | "reset">(
+    "login",
+  )
   const [authEmail, setAuthEmail] = useState("amelia@minilikha.com")
   const [authPassword, setAuthPassword] = useState("customer123")
   const [authName, setAuthName] = useState("")
   const [authPhone, setAuthPhone] = useState("")
+  const [authVerification, setAuthVerification] = useState("")
   const [authError, setAuthError] = useState("")
+  const [authSuccess, setAuthSuccess] = useState("")
   const [authLoading, setAuthLoading] = useState(false)
 
   const showToast = (msg: string) => {
     setToast(msg)
-    window.setTimeout(() => setToast(""), 2800)
+    window.setTimeout(() => setToast(""), 3000)
   }
+
+  // Aggregated quantity per productId across all customized lines in bag
+  const cartQtyByProduct = useMemo(() => {
+    const map: Record<number, number> = {}
+    for (const line of cartLines) {
+      map[line.productId] = (map[line.productId] || 0) + line.quantity
+    }
+    return map
+  }, [cartLines])
 
   const refreshingRef = useRef(false)
   const backoffUntilRef = useRef(0)
@@ -225,27 +287,42 @@ export function Storefront({
       const activeList = data.products.filter((p) => p.status !== "Draft")
       setProducts(activeList)
 
-      // Clamp any in-bag item if live stock dropped while customer is shopping
-      setCart((prevCart) => {
+      // Clamp any in-bag customized items if live stock dropped while customer is shopping
+      setCartLines((prevLines) => {
+        if (!prevLines.length) return prevLines
         let changed = false
         let alertMsg = ""
-        const nextCart = { ...prevCart }
-        for (const [rawId, qty] of Object.entries(prevCart)) {
-          const prod = activeList.find((p) => p.id === Number(rawId))
+        const usedByProd: Record<number, number> = {}
+        const nextLines: CartLine[] = []
+
+        for (const line of prevLines) {
+          const prod = activeList.find((p) => p.id === line.productId)
           if (!prod || prod.stock <= 0) {
-            delete nextCart[Number(rawId)]
             changed = true
             if (prod) alertMsg = `${prod.name} just sold out!`
-          } else if (qty > prod.stock) {
-            nextCart[Number(rawId)] = prod.stock
+            continue
+          }
+          const alreadyAllocated = usedByProd[prod.id] || 0
+          const maxLeft = Math.max(0, prod.stock - alreadyAllocated)
+          if (maxLeft <= 0) {
             changed = true
             alertMsg = `Live stock update: only ${prod.stock} left for ${prod.name}`
+            continue
+          }
+          if (line.quantity > maxLeft) {
+            changed = true
+            alertMsg = `Live stock update: only ${prod.stock} left for ${prod.name}`
+            usedByProd[prod.id] = alreadyAllocated + maxLeft
+            nextLines.push({ ...line, quantity: maxLeft })
+          } else {
+            usedByProd[prod.id] = alreadyAllocated + line.quantity
+            nextLines.push(line)
           }
         }
         if (changed && alertMsg) {
           window.setTimeout(() => showToast(alertMsg), 0)
         }
-        return changed ? nextCart : prevCart
+        return changed ? nextLines : prevLines
       })
     } catch {
       backoffUntilRef.current = Date.now() + 20000
@@ -276,7 +353,6 @@ export function Storefront({
     }
     window.addEventListener("focus", onFocus)
 
-    // Real-time Server-Sent Events stock monitor
     const source = new EventSource(getLiveStreamUrl())
     source.onopen = () => {
       backoffUntilRef.current = 0
@@ -309,10 +385,10 @@ export function Storefront({
         sessionId: buyerSessionId,
         buyerName: user?.name || "Customer",
         stage: checkoutOpen ? "checkout" : "bag",
-        items: cart,
+        items: cartQtyByProduct,
       })
       .catch(() => {})
-  }, [cart, checkoutOpen, user?.name, buyerSessionId])
+  }, [cartQtyByProduct, checkoutOpen, user?.name, buyerSessionId])
 
   useEffect(() => {
     const clearHold = () => {
@@ -346,6 +422,14 @@ export function Storefront({
     return [...categories, ...extra]
   }, [products])
 
+  const branchList = useMemo(() => {
+    const set = new Set<string>(STUDIO_BRANCHES)
+    for (const p of products) {
+      if (p.org_name) set.add(p.org_name)
+    }
+    return ["All", ...Array.from(set)]
+  }, [products])
+
   useEffect(() => {
     refreshMyOrders()
     if (user) {
@@ -368,16 +452,18 @@ export function Storefront({
     return products.filter(
       (product) =>
         (activeCategory === "All" || product.category === activeCategory) &&
+        (activeBranch === "All" || product.org_name === activeBranch) &&
         (!normalized ||
           product.name.toLowerCase().includes(normalized) ||
-          product.category.toLowerCase().includes(normalized)),
+          product.category.toLowerCase().includes(normalized) ||
+          (product.material_type || "").toLowerCase().includes(normalized)),
     )
-  }, [products, activeCategory, query])
+  }, [products, activeCategory, activeBranch, query])
 
   const SHOP_PAGE_SIZE = 6
   useEffect(() => {
     setShopPage(1)
-  }, [activeCategory, query])
+  }, [activeCategory, activeBranch, query])
 
   const paginatedProducts = useMemo(() => {
     const totalPages = Math.max(
@@ -389,50 +475,129 @@ export function Storefront({
     return visibleProducts.slice(start, start + SHOP_PAGE_SIZE)
   }, [visibleProducts, shopPage])
 
-  const itemCount = Object.values(cart).reduce(
-    (sum, quantity) => sum + quantity,
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products],
+  )
+
+  const resolvedCartLines = useMemo(
+    () =>
+      cartLines
+        .map((line) => {
+          const product = productById.get(line.productId)
+          if (!product) return null
+          const unitPrice = +(product.price + line.priceDelta).toFixed(2)
+          const lineTotal = +(unitPrice * line.quantity).toFixed(2)
+          return { ...line, product, unitPrice, lineTotal }
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x)),
+    [cartLines, productById],
+  )
+
+  const itemCount = resolvedCartLines.reduce(
+    (sum, line) => sum + line.quantity,
     0,
   )
-  const cartItems = products.filter((product) => cart[product.id])
-  const subtotal = cartItems.reduce(
-    (sum, product) => sum + product.price * cart[product.id],
-    0,
-  )
+  const subtotal = +resolvedCartLines
+    .reduce((sum, line) => sum + line.lineTotal, 0)
+    .toFixed(2)
+  const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
   const shippingFee =
     subtotal >= 1000 ? 0 : shippingOptions[checkoutDetails.shipping].fee
-  const orderTotal = subtotal + shippingFee
+  const orderTotal = +(subtotal + vatAmount + shippingFee).toFixed(2)
   const isPickup = checkoutDetails.shipping === "Store pickup"
 
-  const addToCart = (product: Product) => {
-    if (product.stock <= 0) {
-      showToast(`${product.name} is currently out of stock`)
+  const openCustomizer = (product: Product) => {
+    const inBag = cartQtyByProduct[product.id] || 0
+    if (product.stock - inBag <= 0) {
+      showToast(`${product.name} has no remaining stock available`)
       return
     }
-    const currentQty = cart[product.id] || 0
-    if (currentQty >= product.stock) {
-      showToast(`Only ${product.stock} left in stock for ${product.name}`)
-      return
-    }
-    setCart((current) => ({
-      ...current,
-      [product.id]: currentQty + 1,
-    }))
-    showToast(`${product.name} added to your bag`)
+    const matchedOption =
+      CUSTOM_MATERIAL_OPTIONS.find((m) => m.name === product.material_type) ||
+      CUSTOM_MATERIAL_OPTIONS[0]
+    const sizeChoices = getSizeChoicesForCategory(
+      product.category,
+      product.size_dimensions,
+    )
+    setCustomizingProduct(product)
+    setSelectedMaterial(matchedOption.name)
+    setSelectedSize(sizeChoices[0] || product.size_dimensions || "Standard")
+    setSelectedColor(product.color_design || colorPresets[0])
+    setCustomCharmText("")
+    setCustomQty(1)
   }
 
-  const changeQuantity = (id: number, change: number) => {
-    const product = products.find((p) => p.id === id)
-    setCart((current) => {
-      const next = (current[id] || 0) + change
-      const updated = { ...current }
-      if (next <= 0) {
-        delete updated[id]
-      } else if (product && next > product.stock) {
-        updated[id] = product.stock
-      } else {
-        updated[id] = next
+  const handleConfirmCustomizedAdd = (event: FormEvent) => {
+    event.preventDefault()
+    if (!customizingProduct) return
+    const inBag = cartQtyByProduct[customizingProduct.id] || 0
+    const remaining = Math.max(0, customizingProduct.stock - inBag)
+    if (remaining <= 0) {
+      showToast(`Only ${customizingProduct.stock} left in stock`)
+      return
+    }
+    const qtyToAdd = Math.min(Math.max(1, customQty), remaining)
+    const matObj =
+      CUSTOM_MATERIAL_OPTIONS.find((m) => m.name === selectedMaterial) ||
+      CUSTOM_MATERIAL_OPTIONS[0]
+    const finalColorNote = customCharmText.trim()
+      ? `${selectedColor} (${customCharmText.trim()})`
+      : selectedColor
+    const lineKey = `${customizingProduct.id}::${matObj.name}::${selectedSize}::${finalColorNote}`
+
+    setCartLines((prev) => {
+      const idx = prev.findIndex((l) => l.key === lineKey)
+      if (idx >= 0) {
+        const copy = [...prev]
+        copy[idx] = {
+          ...copy[idx],
+          quantity: copy[idx].quantity + qtyToAdd,
+        }
+        return copy
       }
-      return updated
+      return [
+        ...prev,
+        {
+          key: lineKey,
+          productId: customizingProduct.id,
+          quantity: qtyToAdd,
+          materialChoice: matObj.name,
+          priceDelta: matObj.priceDelta,
+          sizeChoice: selectedSize,
+          colorNote: finalColorNote,
+        },
+      ]
+    })
+
+    if (customizingProduct.org_name) {
+      setCheckoutDetails((prev) => ({
+        ...prev,
+        org_name: customizingProduct.org_name,
+      }))
+    }
+    showToast(
+      `Added ${qtyToAdd}× ${customizingProduct.name} (${matObj.name}) to bag`,
+    )
+    setCustomizingProduct(null)
+  }
+
+  const changeLineQuantity = (lineKey: string, delta: number) => {
+    setCartLines((prev) => {
+      const target = prev.find((l) => l.key === lineKey)
+      if (!target) return prev
+      const prod = productById.get(target.productId)
+      const otherLinesQty = prev
+        .filter((l) => l.productId === target.productId && l.key !== lineKey)
+        .reduce((s, l) => s + l.quantity, 0)
+      const maxForLine = prod ? Math.max(0, prod.stock - otherLinesQty) : 99
+      const nextQty = Math.min(maxForLine, target.quantity + delta)
+      if (nextQty <= 0) {
+        return prev.filter((l) => l.key !== lineKey)
+      }
+      return prev.map((l) =>
+        l.key === lineKey ? { ...l, quantity: nextQty } : l,
+      )
     })
   }
 
@@ -463,7 +628,7 @@ export function Storefront({
     setCheckoutError("")
     try {
       const shippingAddress = isPickup
-        ? "Pickup at MiniLikha Studio"
+        ? `Pickup at ${checkoutDetails.org_name}`
         : [
             checkoutDetails.street,
             checkoutDetails.barangay,
@@ -476,9 +641,14 @@ export function Storefront({
 
       const { order } = await api.placeOrder({
         sessionId: buyerSessionId,
-        items: cartItems.map((product) => ({
-          productId: product.id,
-          quantity: cart[product.id],
+        org_name: checkoutDetails.org_name,
+        items: resolvedCartLines.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
+          material_choice: line.materialChoice,
+          size_choice: line.sizeChoice,
+          color_note: line.colorNote,
+          price_delta: line.priceDelta,
         })),
         customer_name: checkoutDetails.name,
         customer_phone: checkoutDetails.phone,
@@ -504,7 +674,7 @@ export function Storefront({
 
       setReceipt(order)
       setReceiptOpen(true)
-      setCart({})
+      setCartLines([])
       setCheckoutOpen(false)
       setCheckoutStep("details")
       setCheckoutDetails((prev) => ({
@@ -514,7 +684,7 @@ export function Storefront({
       }))
       await Promise.all([refreshMyOrders(), refreshProducts()])
       showToast(
-        `Order placed! Auto Tracking #: ${order.tracking_number} · Sent to Admin.`,
+        `Order placed! Tracking #: ${order.tracking_number} · 12% VAT receipt ready.`,
       )
     } catch (err) {
       setCheckoutError(
@@ -562,7 +732,7 @@ export function Storefront({
       }
       setCancellingOrder(null)
       await refreshProducts()
-      showToast("Order cancelled. Your reason was sent to MiniLikha Admin.")
+      showToast("Order cancelled. Finished & raw material stock restored.")
     } catch (err) {
       setCancelError(
         err instanceof Error ? err.message : "Failed to cancel order.",
@@ -575,17 +745,20 @@ export function Storefront({
   const handleInlineAuth = async (event: FormEvent) => {
     event.preventDefault()
     setAuthError("")
+    setAuthSuccess("")
     setAuthLoading(true)
     try {
       if (authMode === "login") {
         const res = await api.login(authEmail, authPassword)
         if (res.user.role !== "customer") {
           throw new Error(
-            "Admin and staff accounts must sign in on the Admin Portal.",
+            "Admin and staff accounts must sign in on the Admin Portal (/admin).",
           )
         }
         onAuthSuccess(res.user, res.token)
-      } else {
+        setAuthModalOpen(false)
+        showToast("Signed in! Your orders will be saved to your account.")
+      } else if (authMode === "register") {
         const res = await api.register({
           name: authName,
           email: authEmail,
@@ -593,9 +766,19 @@ export function Storefront({
           phone: authPhone,
         })
         onAuthSuccess(res.user, res.token)
+        setAuthModalOpen(false)
+        showToast("Account created! You can now complete checkout.")
+      } else {
+        const res = await api.resetPassword({
+          email: authEmail,
+          verification: authVerification,
+          newPassword: authPassword,
+          scope: "customer",
+        })
+        setAuthSuccess(res.message)
+        setAuthVerification("")
+        setAuthMode("login")
       }
-      setAuthModalOpen(false)
-      showToast("Signed in! Your orders will be saved to your account.")
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Authentication failed")
     } finally {
@@ -630,9 +813,15 @@ export function Storefront({
     .slice(0, 2)
     .toUpperCase()
 
+  const activeMaterialOption =
+    CUSTOM_MATERIAL_OPTIONS.find((m) => m.name === selectedMaterial) ||
+    CUSTOM_MATERIAL_OPTIONS[0]
+
   return (
     <div className="store-page">
-      <div className="announcement">Free shipping on orders over ₱1,000</div>
+      <div className="announcement">
+        Customizable Bead &amp; Clay Crafts · Free shipping on orders over ₱1,000 (excl. 12% VAT)
+      </div>
       <header className="site-header">
         <button
           className="icon-button mobile-menu-button"
@@ -713,7 +902,7 @@ export function Storefront({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search charms, kits, and beads"
+              placeholder="Search charms, terracotta/polymer clay, pearls, beads..."
               aria-label="Search products"
             />
             <button
@@ -737,11 +926,12 @@ export function Storefront({
               big joy.
             </h1>
             <p className="hero-text">
-              Colorful bead kits and playful charms, lovingly curated for the
-              maker in you.
+              Custom beadwork, artisan clay charms, and DIY craft kits — choose
+              your favorite glass beads, freshwater pearls, rose quartz, or
+              hand-sculpted clay.
             </p>
             <a className="primary-button hero-button" href="#shop">
-              Shop the collection <Icon name="arrow" size={19} />
+              Customize &amp; shop <Icon name="arrow" size={19} />
             </a>
           </div>
           <div className="hero-image">
@@ -753,8 +943,8 @@ export function Storefront({
               }}
             />
             <div className="hero-sticker">
-              <span>made</span>
-              <strong>with love</strong>
+              <span>custom</span>
+              <strong>materials</strong>
             </div>
           </div>
           <svg
@@ -769,11 +959,27 @@ export function Storefront({
         <section className="shop-section" id="shop">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Pick your favorites</p>
-              <h2>Made to make you smile</h2>
+              <p className="eyebrow">Customizable Bead &amp; Clay Studio</p>
+              <h2>Pick your piece &amp; choose your material</h2>
             </div>
-            <p>Mix, match, and make it completely yours.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs font-bold text-[#6b274e]">
+                Studio Branch:
+              </label>
+              <select
+                value={activeBranch}
+                onChange={(e) => setActiveBranch(e.target.value)}
+                className="rounded-xl border border-[#f5bfd8] bg-white/80 px-3 py-1.5 text-xs font-bold text-[#be185d] outline-none backdrop-blur-sm"
+              >
+                {branchList.map((b) => (
+                  <option key={b} value={b}>
+                    {b === "All" ? "All Studio Branches" : b}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
           <div
             className="category-tabs"
             role="list"
@@ -790,6 +996,7 @@ export function Storefront({
               </button>
             ))}
           </div>
+
           {loadingProducts ? (
             <div className="empty-results">
               <h3>Loading MiniLikha treasures...</h3>
@@ -798,85 +1005,96 @@ export function Storefront({
             <>
               <div className="product-grid">
                 {paginatedProducts.map((product) => {
-                const inMyBag = cart[product.id] || 0
-                const remainingForMe = Math.max(0, product.stock - inMyBag)
-                const othersBuying = Math.max(
-                  0,
-                  (product.in_carts || 0) - inMyBag,
-                )
-                return (
-                  <article className="product-card" key={product.id}>
-                    <div className="product-image">
-                      <img
-                        src={resolveProductImage(product.image)}
-                        alt={product.name}
-                        onError={(e) => {
-                          if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
-                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
-                          }
-                        }}
-                      />
-                      {product.stock <= 0 ? (
-                        <span className="product-badge bg-rose-600 text-white">
-                          Sold out
-                        </span>
-                      ) : remainingForMe <= 0 ? (
-                        <span className="product-badge bg-[#be185d] text-white">
-                          All {product.stock} in your bag
-                        </span>
-                      ) : remainingForMe <= 5 ? (
-                        <span className="product-badge border-rose-200 bg-rose-50/95 text-rose-600">
-                          ● Only {remainingForMe} left!
-                        </span>
-                      ) : (
-                        product.badge && (
-                          <span className="product-badge">{product.badge}</span>
-                        )
-                      )}
-                      <button
-                        type="button"
-                        disabled={remainingForMe <= 0}
-                        onClick={() => addToCart(product)}
-                      >
-                        <Icon name="plus" size={18} />{" "}
-                        {product.stock <= 0
-                          ? "Out of stock"
-                          : remainingForMe <= 0
-                            ? "Max stock in bag"
-                            : "Add to bag"}
-                      </button>
-                    </div>
-                    <div className="product-info">
-                      <div>
-                        <p className="flex flex-wrap items-center gap-1.5">
-                          <span>
-                            {product.category} · {remainingForMe} left
+                  const inMyBag = cartQtyByProduct[product.id] || 0
+                  const remainingForMe = Math.max(0, product.stock - inMyBag)
+                  const othersBuying = Math.max(
+                    0,
+                    (product.in_carts || 0) - inMyBag,
+                  )
+                  return (
+                    <article className="product-card" key={product.id}>
+                      <div className="product-image">
+                        <img
+                          src={resolveProductImage(product.image)}
+                          alt={product.name}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                              e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                            }
+                          }}
+                        />
+                        {product.stock <= 0 ? (
+                          <span className="product-badge bg-rose-600 text-white">
+                            Sold out
                           </span>
-                          {inMyBag > 0 && (
-                            <span className="rounded-full bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
-                              {inMyBag} in bag
-                            </span>
-                          )}
-                          {othersBuying > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                              <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
-                              {othersBuying} buying now
-                            </span>
-                          )}
-                        </p>
-                        <h3>{product.name}</h3>
+                        ) : remainingForMe <= 0 ? (
+                          <span className="product-badge bg-[#be185d] text-white">
+                            All {product.stock} in your bag
+                          </span>
+                        ) : remainingForMe <= 5 ? (
+                          <span className="product-badge border-rose-200 bg-rose-50/95 text-rose-600">
+                            ● Only {remainingForMe} left!
+                          </span>
+                        ) : (
+                          <span className="product-badge">
+                            {product.badge || "Customizable"}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={remainingForMe <= 0}
+                          onClick={() => openCustomizer(product)}
+                        >
+                          <Icon name="plus" size={18} />{" "}
+                          {product.stock <= 0
+                            ? "Out of stock"
+                            : remainingForMe <= 0
+                              ? "Max stock in bag"
+                              : "Customize & Add"}
+                        </button>
                       </div>
-                      <strong>₱{product.price.toFixed(2)}</strong>
-                    </div>
-                  </article>
-                )
-              })}
+                      <div className="product-info">
+                        <div>
+                          <p className="flex flex-wrap items-center gap-1.5">
+                            <span>
+                              {product.category} · {remainingForMe} left
+                            </span>
+                            {inMyBag > 0 && (
+                              <span className="rounded-full bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
+                                {inMyBag} in bag
+                              </span>
+                            )}
+                            {othersBuying > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                                {othersBuying} buying now
+                              </span>
+                            )}
+                          </p>
+                          <h3>{product.name}</h3>
+                          <p className="mt-1 text-[11px] font-medium text-[#9d5b7f]">
+                            Base: {product.material_type} · {product.size_dimensions}
+                          </p>
+                          <p className="mt-0.5 text-[10px] font-semibold text-[#be185d]">
+                            {product.org_name}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <strong>₱{product.price.toFixed(2)}</strong>
+                          <span className="block text-[10px] font-semibold text-[#9d5b7f]">
+                            + 12% VAT
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
               <GlassPagination
                 currentPage={shopPage}
                 totalItems={visibleProducts.length}
                 pageSize={SHOP_PAGE_SIZE}
-                itemLabel="handmade treasures"
+                itemLabel="customizable pieces"
                 className="glass-pagination-standalone"
                 onPageChange={(next) => {
                   setShopPage(next)
@@ -889,13 +1107,14 @@ export function Storefront({
           ) : (
             <div className="empty-results">
               <h3>No tiny treasures found</h3>
-              <p>Try another search or browse all products.</p>
+              <p>Try another search or browse all studio branches.</p>
               <button
                 className="primary-button"
                 type="button"
                 onClick={() => {
                   setQuery("")
                   setActiveCategory("All")
+                  setActiveBranch("All")
                 }}
               >
                 View all
@@ -906,43 +1125,44 @@ export function Storefront({
 
         <section className="store-benefits" aria-label="Why shop with MiniLikha">
           <article>
-            <strong>Free shipping</strong>
-            <span>On orders over ₱1,000</span>
+            <strong>Custom bead &amp; clay materials</strong>
+            <span>Choose glass beads, pearls, quartz, or artisan clay</span>
           </article>
           <article>
-            <strong>Made with care</strong>
-            <span>Thoughtfully curated in small batches</span>
+            <strong>Official 12% VAT receipts</strong>
+            <span>Transparent tax breakdown on every studio order</span>
           </article>
           <article>
             <strong>Secure checkout</strong>
             <span>Bank transfer, GCash, and COD options</span>
           </article>
           <article>
-            <strong>Track every order</strong>
-            <span>Live order & receipt history in your account</span>
+            <strong>Auto courier tracking</strong>
+            <span>Instant tracking number &amp; live order history</span>
           </article>
         </section>
 
         <section className="store-guide">
           <div>
             <p className="eyebrow">Shopping made simple</p>
-            <h2>Everything you need to shop with confidence.</h2>
+            <h2>Everything you need to customize &amp; shop with confidence.</h2>
           </div>
           <div className="faq-list">
             <details>
-              <summary>How quickly will my order ship?</summary>
+              <summary>How do customizable bead &amp; clay materials work?</summary>
               <p>
-                Ready-made pieces leave our studio within two business days.
-                Once our admin verifies your payment or confirms your COD order,
-                you’ll see your status update in My Orders.
+                Click “Customize &amp; Add” on any product to choose your
+                preferred material—such as Japanese Glass Seed Beads, Polymer
+                Clay, Terracotta Clay, Air-Dry Clay, Freshwater Pearl, or Rose
+                Quartz—along with size and color notes.
               </p>
             </details>
             <details>
-              <summary>How do Bank Transfer & COD orders work?</summary>
+              <summary>Is 12% VAT included on official receipts?</summary>
               <p>
-                For Bank Transfer or GCash, you can attach your reference number
-                or receipt screenshot at checkout. Our admin verifies it and
-                processes your shipment. For COD, pay the courier upon delivery.
+                Yes! Every checkout review and printable MiniLikha Official
+                Receipt displays your VAT-exclusive Subtotal, 12% VAT amount,
+                Shipping fee, and Grand Total.
               </p>
             </details>
             <details>
@@ -956,7 +1176,7 @@ export function Storefront({
         </section>
 
         <section className="customer-note">
-          <p>“The colors are even sweeter in person.”</p>
+          <p>“Being able to pick freshwater pearls and polymer clay charms made my bracelet truly one-of-a-kind!”</p>
           <span>— Mara, verified customer</span>
         </section>
       </main>
@@ -971,8 +1191,198 @@ export function Storefront({
           </a>
           <a href="mailto:hello@minilikha.com">hello@minilikha.com</a>
         </div>
-        <small>© 2026 MiniLikha. All rights reserved.</small>
+        <small>© 2026 MiniLikha Handmade Beadwork. All rights reserved.</small>
       </footer>
+
+      {/* Product Material Customization Modal */}
+      {customizingProduct && (
+        <>
+          <button
+            className="cart-backdrop"
+            aria-label="Close material customizer"
+            onClick={() => setCustomizingProduct(null)}
+          />
+          <section
+            className="checkout-dialog max-w-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="customize-modal-title"
+          >
+            <div className="checkout-heading">
+              <div>
+                <p className="eyebrow">{customizingProduct.org_name}</p>
+                <h2 id="customize-modal-title">
+                  Customize {customizingProduct.name}
+                </h2>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                onClick={() => setCustomizingProduct(null)}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCustomizedAdd} className="space-y-3.5">
+              <div className="flex items-center gap-3.5 rounded-2xl border border-[#f5bfd8] bg-[#fff5fa] p-3">
+                <img
+                  src={resolveProductImage(customizingProduct.image)}
+                  alt={customizingProduct.name}
+                  className="h-16 w-16 rounded-xl object-cover"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
+                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                    }
+                  }}
+                />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="font-bold text-[#4a1936]">
+                    {customizingProduct.category} ·{" "}
+                    {Math.max(
+                      0,
+                      customizingProduct.stock -
+                        (cartQtyByProduct[customizingProduct.id] || 0),
+                    )}{" "}
+                    available
+                  </p>
+                  <p className="mt-0.5 text-[#7c385e]">
+                    {customizingProduct.description ||
+                      "Handcrafted to order with your chosen bead or clay material."}
+                  </p>
+                </div>
+              </div>
+
+              <fieldset className="payment-options">
+                <legend>1. Choose Your Bead / Clay Material *</legend>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {CUSTOM_MATERIAL_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.name}
+                      className={`cursor-pointer rounded-xl border p-2.5 text-xs transition ${
+                        selectedMaterial === opt.name
+                          ? "border-[#ec4899] bg-[#fde7f3]/80 font-bold text-[#4a1936]"
+                          : "border-[#f5bfd8] bg-white/75 text-[#6b274e]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="custom-material"
+                        checked={selectedMaterial === opt.name}
+                        onChange={() => setSelectedMaterial(opt.name)}
+                      />
+                      <span>
+                        <strong className="block text-xs">{opt.name}</strong>
+                        <small className="text-[11px] text-[#be185d]">
+                          {opt.priceDelta > 0
+                            ? `+₱${opt.priceDelta.toFixed(2)} artisan upgrade`
+                            : "Included in base price"}
+                        </small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="checkout-field-row">
+                <div>
+                  <label htmlFor="custom-size">2. Size / Dimensions</label>
+                  <select
+                    id="custom-size"
+                    value={selectedSize}
+                    onChange={(e) => setSelectedSize(e.target.value)}
+                  >
+                    {getSizeChoicesForCategory(
+                      customizingProduct.category,
+                      customizingProduct.size_dimensions,
+                    ).map((sz) => (
+                      <option key={sz} value={sz}>
+                        {sz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="custom-color">3. Color / Finish</label>
+                  <select
+                    id="custom-color"
+                    value={selectedColor}
+                    onChange={(e) => setSelectedColor(e.target.value)}
+                  >
+                    {Array.from(
+                      new Set([
+                        customizingProduct.color_design || colorPresets[0],
+                        ...colorPresets,
+                      ]),
+                    ).map((clr) => (
+                      <option key={clr} value={clr}>
+                        {clr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="checkout-field-row">
+                <div>
+                  <label htmlFor="custom-charm-note">
+                    Letter Bead / Design Note (optional)
+                  </label>
+                  <input
+                    id="custom-charm-note"
+                    maxLength={24}
+                    value={customCharmText}
+                    onChange={(e) => setCustomCharmText(e.target.value)}
+                    placeholder="e.g. ANGEL / Gold heart"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="custom-qty">Quantity</label>
+                  <input
+                    id="custom-qty"
+                    type="number"
+                    min={1}
+                    max={Math.max(
+                      1,
+                      customizingProduct.stock -
+                        (cartQtyByProduct[customizingProduct.id] || 0),
+                    )}
+                    value={customQty}
+                    onChange={(e) =>
+                      setCustomQty(Math.max(1, Number(e.target.value) || 1))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="checkout-total">
+                <div>
+                  <span>
+                    Unit Price: ₱
+                    {(
+                      customizingProduct.price + activeMaterialOption.priceDelta
+                    ).toFixed(2)}{" "}
+                    × {customQty}
+                  </span>
+                  <small>12% VAT computed in bag &amp; checkout</small>
+                </div>
+                <strong>
+                  ₱
+                  {(
+                    (customizingProduct.price +
+                      activeMaterialOption.priceDelta) *
+                    customQty
+                  ).toFixed(2)}
+                </strong>
+              </div>
+
+              <button className="primary-button w-full py-3" type="submit">
+                Add Customized Piece to Bag
+              </button>
+            </form>
+          </section>
+        </>
+      )}
 
       {/* Shopping Bag Drawer */}
       {cartOpen && (
@@ -985,7 +1395,7 @@ export function Storefront({
           <aside className="cart-drawer" aria-label="Shopping bag">
             <div className="cart-heading">
               <div>
-                <p className="eyebrow">Your picks</p>
+                <p className="eyebrow">Your customized picks</p>
                 <h2>Shopping bag</h2>
               </div>
               <button
@@ -999,27 +1409,27 @@ export function Storefront({
             <div className="flex items-center gap-2 border-b border-[#f8cce0]/60 bg-[#fff5fa]/80 px-7 py-2 text-[11px] font-semibold text-[#be185d]">
               <span
                 className={`size-2 rounded-full ${
-                  liveConnected
-                    ? "animate-pulse bg-emerald-500"
-                    : "bg-[#ec4899]"
+                  liveConnected ? "animate-pulse bg-emerald-500" : "bg-[#ec4899]"
                 }`}
               />
               <span>
-                Live Stock Monitor active — stock updates automatically while you shop
+                Live Stock Monitor active — finished &amp; raw materials tracked live
               </span>
             </div>
-            {cartItems.length ? (
+            {resolvedCartLines.length ? (
               <>
                 <div className="cart-items">
-                  {cartItems.map((product) => {
+                  {resolvedCartLines.map((line) => {
+                    const totalProdInBag =
+                      cartQtyByProduct[line.productId] || line.quantity
                     const remainingAfterBag = Math.max(
                       0,
-                      product.stock - cart[product.id],
+                      line.product.stock - totalProdInBag,
                     )
                     return (
-                      <div className="cart-item" key={product.id}>
+                      <div className="cart-item" key={line.key}>
                         <img
-                          src={resolveProductImage(product.image)}
+                          src={resolveProductImage(line.product.image)}
                           alt=""
                           onError={(e) => {
                             if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
@@ -1028,46 +1438,57 @@ export function Storefront({
                           }}
                         />
                         <div>
-                          <h3>{product.name}</h3>
+                          <h3>{line.product.name}</h3>
+                          <p className="text-[11px] font-bold text-[#be185d]">
+                            Material: {line.materialChoice}
+                          </p>
+                          <p className="text-[11px] text-[#7c385e]">
+                            {line.sizeChoice} · {line.colorNote}
+                          </p>
                           <p>
-                            ₱{product.price.toFixed(2)} ·{" "}
+                            ₱{line.unitPrice.toFixed(2)} ·{" "}
                             <span className="font-semibold text-[#be185d]">
                               {remainingAfterBag} left after bag
-                            </span>{" "}
-                            ({product.stock} in stock)
+                            </span>
                           </p>
                           <div className="quantity">
                             <button
                               type="button"
-                              aria-label={`Remove one ${product.name}`}
-                              onClick={() => changeQuantity(product.id, -1)}
+                              aria-label={`Remove one ${line.product.name}`}
+                              onClick={() => changeLineQuantity(line.key, -1)}
                             >
                               <Icon name="minus" size={15} />
                             </button>
-                            <span>{cart[product.id]}</span>
+                            <span>{line.quantity}</span>
                             <button
                               type="button"
                               disabled={remainingAfterBag <= 0}
-                              aria-label={`Add one ${product.name}`}
-                              onClick={() => changeQuantity(product.id, 1)}
+                              aria-label={`Add one ${line.product.name}`}
+                              onClick={() => changeLineQuantity(line.key, 1)}
                             >
                               <Icon name="plus" size={15} />
                             </button>
                           </div>
                         </div>
-                        <strong>
-                          ₱{(product.price * cart[product.id]).toFixed(2)}
-                        </strong>
+                        <strong>₱{line.lineTotal.toFixed(2)}</strong>
                       </div>
                     )
                   })}
                 </div>
                 <div className="cart-summary">
                   <div>
-                    <span>Subtotal</span>
+                    <span>Subtotal (VAT-excl.)</span>
                     <strong>₱{subtotal.toFixed(2)}</strong>
                   </div>
-                  <p>Shipping is calculated at checkout.</p>
+                  <div className="mt-1 text-xs text-[#7c385e]">
+                    <span>12% VAT</span>
+                    <strong>₱{vatAmount.toFixed(2)}</strong>
+                  </div>
+                  <div className="mt-1 border-t border-[#f8cce0] pt-2">
+                    <span>Total (excl. shipping)</span>
+                    <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
+                  </div>
+                  <p>Shipping is calculated at checkout (free at ₱1,000+ subtotal).</p>
                   <button
                     className="primary-button"
                     type="button"
@@ -1092,7 +1513,7 @@ export function Storefront({
                   <Icon name="bag" size={36} />
                 </div>
                 <h3>Your bag is waiting</h3>
-                <p>Add a few colorful favorites to get started.</p>
+                <p>Customize a few colorful bead or clay favorites to get started.</p>
                 <button
                   className="primary-button"
                   type="button"
@@ -1139,7 +1560,7 @@ export function Storefront({
               <p>
                 {user
                   ? user.email
-                  : "Sign in to save your order history & receipts"}
+                  : "Sign in to save your order history & official VAT receipts"}
               </p>
               <div className="account-summary">
                 <span>Items in bag</span>
@@ -1155,7 +1576,13 @@ export function Storefront({
                 <div className="w-full rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3 text-left text-xs text-[#4a1936]">
                   <p className="font-bold">Saved Shipping Address</p>
                   <p className="mt-1 text-[#6b274e]">
-                    {[user.street, user.barangay, user.city, user.province, user.postal_code]
+                    {[
+                      user.street,
+                      user.barangay,
+                      user.city,
+                      user.province,
+                      user.postal_code,
+                    ]
                       .filter(Boolean)
                       .join(", ") || "No saved address yet"}
                   </p>
@@ -1177,7 +1604,7 @@ export function Storefront({
                       setOrdersOpen(true)
                     }}
                   >
-                    My Orders & History
+                    My Orders &amp; History
                   </button>
                   <button
                     className="secondary-button"
@@ -1187,7 +1614,7 @@ export function Storefront({
                       setProfileOpen(true)
                     }}
                   >
-                    Edit Profile & Address
+                    Edit Profile &amp; Address
                   </button>
                 </>
               ) : (
@@ -1224,7 +1651,7 @@ export function Storefront({
         </>
       )}
 
-      {/* Shopee/Lazada-style My Orders History Modal */}
+      {/* My Purchases Modal */}
       {ordersOpen && user && (
         <>
           <button
@@ -1233,7 +1660,7 @@ export function Storefront({
             onClick={() => setOrdersOpen(false)}
           />
           <section
-            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[86vh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/75 backdrop-blur-xl shadow-[0_10px_28px_rgba(219,39,119,0.08)] p-6 shadow-2xl"
+            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[86vh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/75 p-6 shadow-2xl backdrop-blur-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="my-orders-title"
@@ -1289,112 +1716,120 @@ export function Storefront({
               ) : (
                 <>
                   {paginatedMyOrders.map((order) => (
-                  <article
-                    key={order.id}
-                    className="rounded-xl border border-[#fbd9ec] bg-[#fffafd] p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fde7f3] pb-3">
-                      <div>
-                        <span className="text-sm font-bold text-[#4a1936]">
-                          {order.order_number}
-                        </span>
-                        <span className="ml-2 text-xs text-[#9d5b7f]">
-                          {new Date(order.placed_at).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#fdf0f7] px-2.5 py-1 text-[11px] font-semibold text-[#be185d]">
-                          {order.payment_method}
-                          {order.bank_name ? ` · ${order.bank_name}` : ""} (
-                          {order.payment_status})
-                        </span>
-                        <span className={statusPillClass(order.order_status)}>
-                          {order.order_status}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 space-y-2">
-                      {order.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-3 text-sm"
-                        >
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={resolveProductImage(item.product_image)}
-                              alt=""
-                              className="h-11 w-11 rounded-lg object-cover"
-                              onError={(e) => {
-                                if (e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE) {
-                                  e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
-                                }
-                              }}
-                            />
-                            <div>
-                              <p className="font-semibold text-[#4a1936]">
-                                {item.product_name}
-                              </p>
-                              <p className="text-xs text-[#9d5b7f]">
-                                ₱{item.unit_price.toFixed(2)} × {item.quantity}
-                              </p>
-                            </div>
-                          </div>
-                          <strong className="text-[#4a1936]">
-                            ₱{item.line_total.toFixed(2)}
-                          </strong>
+                    <article
+                      key={order.id}
+                      className="rounded-xl border border-[#fbd9ec] bg-[#fffafd] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#fde7f3] pb-3">
+                        <div>
+                          <span className="text-sm font-bold text-[#4a1936]">
+                            {order.order_number}
+                          </span>
+                          <span className="ml-2 rounded-full bg-[#fde7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
+                            {order.org_name}
+                          </span>
+                          <span className="ml-2 text-xs text-[#9d5b7f]">
+                            {new Date(order.placed_at).toLocaleString()}
+                          </span>
                         </div>
-                      ))}
-                    </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-[#fdf0f7] px-2.5 py-1 text-[11px] font-semibold text-[#be185d]">
+                            {order.payment_method}
+                            {order.bank_name ? ` · ${order.bank_name}` : ""} (
+                            {order.payment_status})
+                          </span>
+                          <span className={statusPillClass(order.order_status)}>
+                            {order.order_status}
+                          </span>
+                        </div>
+                      </div>
 
-                    {order.tracking_number && (
-                      <p className="mt-3 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs text-[#be185d]">
-                        <strong>
-                          Auto Tracking # ({order.shipping_method}):
-                        </strong>{" "}
-                        {order.tracking_number}
-                      </p>
-                    )}
+                      <div className="mt-3 space-y-2">
+                        {order.items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 text-sm"
+                          >
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={resolveProductImage(item.product_image)}
+                                alt=""
+                                className="h-11 w-11 rounded-lg object-cover"
+                                onError={(e) => {
+                                  if (
+                                    e.currentTarget.src !== DEFAULT_PRODUCT_IMAGE
+                                  ) {
+                                    e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+                                  }
+                                }}
+                              />
+                              <div>
+                                <p className="font-semibold text-[#4a1936]">
+                                  {item.product_name}
+                                </p>
+                                <p className="text-xs text-[#9d5b7f]">
+                                  ₱{item.unit_price.toFixed(2)} × {item.quantity}
+                                </p>
+                              </div>
+                            </div>
+                            <strong className="text-[#4a1936]">
+                              ₱{item.line_total.toFixed(2)}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
 
-                    {order.order_status === "Cancelled" &&
-                      order.cancel_reason && (
-                        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
-                          <strong>Cancellation Reason:</strong>{" "}
-                          {order.cancel_reason}
+                      {order.tracking_number && (
+                        <p className="mt-3 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs text-[#be185d]">
+                          <strong>
+                            Auto Tracking # ({order.shipping_method}):
+                          </strong>{" "}
+                          {order.tracking_number}
                         </p>
                       )}
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
-                      <div className="text-sm">
-                        <span className="text-[#9d5b7f]">Order Total: </span>
-                        <strong className="text-base text-[#4a1936]">
-                          ₱{order.total.toFixed(2)}
-                        </strong>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {(order.order_status === "Pending" ||
-                          order.order_status === "Processing") && (
+                      {order.order_status === "Cancelled" &&
+                        order.cancel_reason && (
+                          <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
+                            <strong>Cancellation Reason:</strong>{" "}
+                            {order.cancel_reason}
+                          </p>
+                        )}
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
+                        <div className="text-xs text-[#7c385e]">
+                          <span>
+                            Subtotal ₱{order.subtotal.toFixed(2)} + 12% VAT ₱
+                            {order.vat_amount.toFixed(2)} ·{" "}
+                          </span>
+                          <strong className="text-sm text-[#4a1936]">
+                            Total: ₱{order.total.toFixed(2)}
+                          </strong>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(order.order_status === "Pending" ||
+                            order.order_status === "Processing") && (
+                            <button
+                              type="button"
+                              onClick={() => openCancelModal(order)}
+                              className="rounded-lg border border-rose-300 bg-rose-50/80 px-3.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
+                            >
+                              Cancel Order
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => openCancelModal(order)}
-                            className="rounded-lg border border-rose-300 bg-rose-50/80 px-3.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
+                            onClick={() => {
+                              setReceipt(order)
+                              setReceiptOpen(true)
+                            }}
+                            className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
                           >
-                            Cancel Order
+                            View Official VAT Receipt
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReceipt(order)
-                            setReceiptOpen(true)
-                          }}
-                          className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
-                        >
-                          View Official Receipt
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
+                    </article>
                   ))}
                   <GlassPagination
                     currentPage={ordersPage}
@@ -1457,18 +1892,42 @@ export function Storefront({
                   setCheckoutStep("review")
                 }}
               >
-                <label htmlFor="checkout-name">Full name</label>
-                <input
-                  id="checkout-name"
-                  value={checkoutDetails.name}
-                  onChange={(event) =>
-                    setCheckoutDetails({
-                      ...checkoutDetails,
-                      name: event.target.value,
-                    })
-                  }
-                  required
-                />
+                <div className="checkout-field-row">
+                  <div>
+                    <label htmlFor="checkout-name">Full name</label>
+                    <input
+                      id="checkout-name"
+                      value={checkoutDetails.name}
+                      onChange={(event) =>
+                        setCheckoutDetails({
+                          ...checkoutDetails,
+                          name: event.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="checkout-branch">Fulfilling Studio Branch</label>
+                    <select
+                      id="checkout-branch"
+                      value={checkoutDetails.org_name}
+                      onChange={(event) =>
+                        setCheckoutDetails({
+                          ...checkoutDetails,
+                          org_name: event.target.value,
+                        })
+                      }
+                    >
+                      {STUDIO_BRANCHES.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <fieldset className="payment-options">
                   <legend>Shipping option</legend>
                   {(Object.keys(shippingOptions) as ShippingMethod[]).map(
@@ -1724,7 +2183,7 @@ export function Storefront({
                 {checkoutDetails.payment === "Cash on delivery" && (
                   <p className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3 text-xs font-medium text-[#4a1936]">
                     Cash on Delivery selected. Your order receipt will be sent
-                    to MiniLikha Admin to pack and ship.
+                    to {checkoutDetails.org_name} to craft, pack, and ship.
                   </p>
                 )}
 
@@ -1737,7 +2196,8 @@ export function Storefront({
                 <div className="checkout-total">
                   <div>
                     <span>
-                      {itemCount} {itemCount === 1 ? "item" : "items"}
+                      Subtotal ₱{subtotal.toFixed(2)} + 12% VAT ₱
+                      {vatAmount.toFixed(2)}
                     </span>
                     <small>
                       Shipping{" "}
@@ -1763,23 +2223,27 @@ export function Storefront({
             ) : (
               <div className="checkout-review">
                 <div className="review-section">
-                  <h3>Items</h3>
-                  {cartItems.map((product) => (
-                    <div className="review-item" key={product.id}>
+                  <h3>Customized Items ({checkoutDetails.org_name})</h3>
+                  {resolvedCartLines.map((line) => (
+                    <div className="review-item" key={line.key}>
                       <span>
-                        {product.name} × {cart[product.id]}
+                        <strong>{line.product.name}</strong> × {line.quantity}
+                        <small className="block text-[11px] text-[#be185d]">
+                          Material: {line.materialChoice} · {line.sizeChoice} ·{" "}
+                          {line.colorNote}
+                        </small>
                       </span>
-                      <strong>
-                        ₱{(product.price * cart[product.id]).toFixed(2)}
-                      </strong>
+                      <strong>₱{line.lineTotal.toFixed(2)}</strong>
                     </div>
                   ))}
                 </div>
                 <div className="review-section">
-                  <h3>{isPickup ? "Pickup details" : "Deliver to"}</h3>
+                  <h3>{isPickup ? "Pickup studio" : "Deliver to"}</h3>
                   <p>{checkoutDetails.name}</p>
                   {isPickup ? (
-                    <p>MiniLikha Studio · Ready in 1–2 business days</p>
+                    <p>
+                      {checkoutDetails.org_name} · Ready in 1–2 business days
+                    </p>
                   ) : (
                     <>
                       <p>{checkoutDetails.street}</p>
@@ -1813,15 +2277,25 @@ export function Storefront({
                     {checkoutError}
                   </p>
                 )}
-                <div className="checkout-total">
-                  <div>
-                    <span>Subtotal ₱{subtotal.toFixed(2)}</span>
-                    <small>
-                      Shipping{" "}
-                      {shippingFee ? `₱${shippingFee.toFixed(2)}` : "Free"}
-                    </small>
+                <div className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3.5 text-xs space-y-1">
+                  <div className="flex justify-between text-[#7c385e]">
+                    <span>VATable Subtotal</span>
+                    <strong>₱{subtotal.toFixed(2)}</strong>
                   </div>
-                  <strong>₱{orderTotal.toFixed(2)}</strong>
+                  <div className="flex justify-between text-[#be185d]">
+                    <span>12% Value-Added Tax (VAT)</span>
+                    <strong>₱{vatAmount.toFixed(2)}</strong>
+                  </div>
+                  <div className="flex justify-between text-[#7c385e]">
+                    <span>Shipping ({checkoutDetails.shipping})</span>
+                    <strong>
+                      {shippingFee ? `₱${shippingFee.toFixed(2)}` : "Free"}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between border-t border-[#f5bfd8] pt-2 text-sm font-bold text-[#4a1936]">
+                    <span>Total Amount Due</span>
+                    <strong>₱{orderTotal.toFixed(2)}</strong>
+                  </div>
                 </div>
                 <button
                   className="primary-button"
@@ -1871,12 +2345,14 @@ export function Storefront({
                 type="button"
                 onClick={() => window.print()}
               >
-                Print receipt
+                Print VAT receipt
               </button>
             </div>
             <div className="receipt-paper">
               <Brand compact />
-              <p className="receipt-kicker">Official order receipt</p>
+              <p className="receipt-kicker">
+                Official VAT Order Receipt · {receipt.org_name}
+              </p>
               <h2 id="receipt-title">Thank you for your order</h2>
               <div className="receipt-meta">
                 <span>Order {receipt.order_number}</span>
@@ -1917,8 +2393,12 @@ export function Storefront({
               </div>
               <div className="receipt-summary">
                 <div>
-                  <span>Subtotal</span>
+                  <span>VATable Subtotal</span>
                   <strong>₱{receipt.subtotal.toFixed(2)}</strong>
+                </div>
+                <div>
+                  <span>VAT ({receipt.vat_rate || 12}%)</span>
+                  <strong>₱{receipt.vat_amount.toFixed(2)}</strong>
                 </div>
                 <div>
                   <span>Shipping · {receipt.shipping_method}</span>
@@ -1929,7 +2409,7 @@ export function Storefront({
                   </strong>
                 </div>
                 <div className="receipt-total">
-                  <span>Total</span>
+                  <span>Total (VAT Inclusive)</span>
                   <strong>₱{receipt.total.toFixed(2)}</strong>
                 </div>
               </div>
@@ -1946,7 +2426,8 @@ export function Storefront({
                   )}
                 </div>
                 <div>
-                  <h3>Payment</h3>
+                  <h3>Payment &amp; Branch</h3>
+                  <p>{receipt.org_name}</p>
                   <p>
                     {receipt.payment_method}
                     {receipt.bank_name ? ` · ${receipt.bank_name}` : ""}
@@ -1957,8 +2438,7 @@ export function Storefront({
                 </div>
               </div>
               <p className="receipt-footer">
-                Saved to your MiniLikha account · Admin will process your order
-                shortly.
+                Saved to your MiniLikha account · Official 12% VAT studio record.
               </p>
             </div>
           </section>
@@ -1998,7 +2478,7 @@ export function Storefront({
             <form onSubmit={handleConfirmCancelOrder}>
               <p className="mb-3 text-xs text-[#7c385e]">
                 Please select a reason for cancelling. This will immediately
-                notify MiniLikha Admin and restore item stock.
+                notify MiniLikha Admin and restore finished &amp; raw material stock.
               </p>
 
               <fieldset className="payment-options">
@@ -2059,7 +2539,7 @@ export function Storefront({
         </>
       )}
 
-      {/* Inline Guest Auth Modal */}
+      {/* Inline Guest Auth & Password Reset Modal */}
       {authModalOpen && (
         <>
           <button
@@ -2079,7 +2559,9 @@ export function Storefront({
                 <h2>
                   {authMode === "login"
                     ? "Sign in to your account"
-                    : "Create customer account"}
+                    : authMode === "register"
+                      ? "Create customer account"
+                      : "Reset customer password"}
                 </h2>
               </div>
               <button
@@ -2118,7 +2600,39 @@ export function Storefront({
                 onChange={(e) => setAuthEmail(e.target.value)}
                 required
               />
-              <label htmlFor="inline-pass">Password</label>
+              {authMode === "reset" && (
+                <>
+                  <label htmlFor="inline-verify">
+                    Verification (Registered Full Name or Last 4 Phone Digits)
+                  </label>
+                  <input
+                    id="inline-verify"
+                    value={authVerification}
+                    onChange={(e) => setAuthVerification(e.target.value)}
+                    placeholder="e.g. Amelia Reyes or 2233"
+                    required
+                  />
+                </>
+              )}
+              <div className="flex items-center justify-between">
+                <label htmlFor="inline-pass" className="mb-0">
+                  {authMode === "reset" ? "New Password (min 6 chars)" : "Password"}
+                </label>
+                {authMode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("reset")
+                      setAuthError("")
+                      setAuthSuccess("")
+                      setAuthPassword("")
+                    }}
+                    className="text-[11px] font-bold text-[#be185d] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <input
                 id="inline-pass"
                 type="password"
@@ -2129,6 +2643,11 @@ export function Storefront({
               {authError && (
                 <p className="form-notice text-rose-600">{authError}</p>
               )}
+              {authSuccess && (
+                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  {authSuccess}
+                </p>
+              )}
               <button
                 className="primary-button w-full py-3"
                 type="submit"
@@ -2138,19 +2657,22 @@ export function Storefront({
                   ? "Please wait..."
                   : authMode === "login"
                     ? "Sign in"
-                    : "Create account"}
+                    : authMode === "register"
+                      ? "Create account"
+                      : "Verify & Reset Password"}
               </button>
               <button
                 type="button"
                 className="secondary-button w-full py-2.5"
                 onClick={() => {
                   setAuthError("")
+                  setAuthSuccess("")
                   setAuthMode(authMode === "login" ? "register" : "login")
                 }}
               >
                 {authMode === "login"
                   ? "New to MiniLikha? Create an account"
-                  : "Already have an account? Sign in"}
+                  : "Back to Sign in"}
               </button>
             </form>
           </section>
@@ -2174,7 +2696,7 @@ export function Storefront({
             <div className="checkout-heading">
               <div>
                 <p className="eyebrow">Account Credentials</p>
-                <h2>Profile & Shipping Address</h2>
+                <h2>Profile &amp; Shipping Address</h2>
               </div>
               <button
                 className="icon-button"
@@ -2203,7 +2725,7 @@ export function Storefront({
                     id_type: String(form.get("id_type") || ""),
                     id_number: String(form.get("id_number") || ""),
                   })
-                  const token = localStorage.getItem("minilikha_token") || ""
+                  const token = getStoredToken("customer")
                   onAuthSuccess(res.user, token)
                   setProfileOpen(false)
                   showToast("Profile & shipping credentials updated!")

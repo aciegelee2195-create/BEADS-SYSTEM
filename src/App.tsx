@@ -5,7 +5,7 @@ import { Storefront } from "./components/Storefront"
 import type { User } from "./types"
 
 /* ============================================================================
-   1. CUSTOMER LOGIN / SIGN-UP PAGE ("/") — Glass Pink Theme
+   1. CUSTOMER LOGIN / SIGN-UP / PASSWORD RESET PAGE ("/") — Glass Pink Theme
    ============================================================================ */
 function CustomerLoginScreen({
   onAuthSuccess,
@@ -14,7 +14,7 @@ function CustomerLoginScreen({
   onAuthSuccess: (user: User, token: string) => void
   onGuestBrowse: () => void
 }) {
-  const [mode, setMode] = useState<"login" | "register">("login")
+  const [mode, setMode] = useState<"login" | "register" | "reset">("login")
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
   const [street, setStreet] = useState("")
@@ -24,12 +24,17 @@ function CustomerLoginScreen({
   const [postalCode, setPostalCode] = useState("")
   const [email, setEmail] = useState("amelia@minilikha.com")
   const [password, setPassword] = useState("customer123")
+  const [verification, setVerification] = useState("")
+  const [newResetPassword, setNewResetPassword] = useState("")
+  const [confirmResetPassword, setConfirmResetPassword] = useState("")
   const [error, setError] = useState("")
+  const [successMsg, setSuccessMsg] = useState("")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError("")
+    setSuccessMsg("")
     setLoading(true)
     try {
       if (mode === "login") {
@@ -40,7 +45,7 @@ function CustomerLoginScreen({
           )
         }
         onAuthSuccess(res.user, res.token)
-      } else {
+      } else if (mode === "register") {
         const res = await api.register({
           name,
           email,
@@ -53,6 +58,25 @@ function CustomerLoginScreen({
           postal_code: postalCode,
         })
         onAuthSuccess(res.user, res.token)
+      } else {
+        if (newResetPassword.length < 6) {
+          throw new Error("New password must be at least 6 characters.")
+        }
+        if (newResetPassword !== confirmResetPassword) {
+          throw new Error("New password and confirmation do not match.")
+        }
+        const res = await api.resetPassword({
+          email,
+          verification,
+          newPassword: newResetPassword,
+          scope: "customer",
+        })
+        setSuccessMsg(res.message)
+        setPassword(newResetPassword)
+        setNewResetPassword("")
+        setConfirmResetPassword("")
+        setVerification("")
+        setMode("login")
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed")
@@ -68,7 +92,11 @@ function CustomerLoginScreen({
           <img src="/assets/brand/minilikha-logo.png" alt="MiniLikha" />
         </div>
         <h1 id="login-heading">
-          {mode === "login" ? "MiniLikha Customer Shop" : "Create Customer Account"}
+          {mode === "login"
+            ? "MiniLikha Customer Shop"
+            : mode === "register"
+              ? "Create Customer Account"
+              : "Reset Customer Password"}
         </h1>
 
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-white/80 bg-white/55 p-1 backdrop-blur-md">
@@ -79,7 +107,7 @@ function CustomerLoginScreen({
               setError("")
             }}
             className={`rounded-lg py-2 text-xs font-bold transition ${
-              mode === "login"
+              mode === "login" || mode === "reset"
                 ? "bg-white/90 text-[#be185d] shadow-sm shadow-pink-500/15"
                 : "text-[#9d5b7f] hover:text-[#6b274e]"
             }`}
@@ -91,6 +119,7 @@ function CustomerLoginScreen({
             onClick={() => {
               setMode("register")
               setError("")
+              setSuccessMsg("")
               setEmail("")
               setPassword("")
             }}
@@ -171,6 +200,7 @@ function CustomerLoginScreen({
               />
             </>
           )}
+
           <label htmlFor="email">Email Address</label>
           <input
             id="email"
@@ -180,18 +210,79 @@ function CustomerLoginScreen({
             placeholder="you@example.com"
             required
           />
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+
+          {mode === "reset" ? (
+            <>
+              <label htmlFor="reset-verify">
+                Identity Verification (Registered Full Name or Last 4 Phone Digits)
+              </label>
+              <input
+                id="reset-verify"
+                value={verification}
+                onChange={(e) => setVerification(e.target.value)}
+                placeholder="e.g. Amelia Reyes or 2233"
+                required
+              />
+              <label htmlFor="reset-new-pass">New Password (min 6 chars)</label>
+              <input
+                id="reset-new-pass"
+                type="password"
+                value={newResetPassword}
+                onChange={(e) => setNewResetPassword(e.target.value)}
+                placeholder="Enter new password"
+                required
+              />
+              <label htmlFor="reset-confirm-pass">Confirm New Password</label>
+              <input
+                id="reset-confirm-pass"
+                type="password"
+                value={confirmResetPassword}
+                onChange={(e) => setConfirmResetPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                required
+              />
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <label htmlFor="password" className="mb-0">
+                  Password
+                </label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("reset")
+                      setError("")
+                      setSuccessMsg("")
+                    }}
+                    className="text-[11px] font-bold text-[#be185d] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </>
+          )}
 
           {error && (
             <p className="form-notice text-rose-600" role="alert">
               {error}
+            </p>
+          )}
+          {successMsg && (
+            <p
+              className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-xs font-semibold text-emerald-700"
+              role="status"
+            >
+              {successMsg}
             </p>
           )}
 
@@ -201,11 +292,26 @@ function CustomerLoginScreen({
             disabled={loading}
           >
             {loading
-              ? "Signing in..."
+              ? "Please wait..."
               : mode === "login"
                 ? "Sign in to Shop"
-                : "Create Account & Shop"}
+                : mode === "register"
+                  ? "Create Account & Shop"
+                  : "Verify & Reset Password"}
           </button>
+
+          {mode === "reset" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login")
+                setError("")
+              }}
+              className="mt-2 w-full rounded-xl border border-[#f5bfd8] bg-white/70 py-2.5 text-xs font-bold text-[#6b274e] transition hover:bg-white"
+            >
+              Back to Customer Sign In
+            </button>
+          )}
         </form>
 
         {mode === "login" && (
@@ -243,30 +349,57 @@ function CustomerLoginScreen({
 }
 
 /* ============================================================================
-   2. SEPARATE ADMIN LOGIN PAGE ("/admin") — Glass Pink Theme
+   2. SEPARATE ADMIN & STAFF LOGIN PAGE ("/admin") — Glass Pink Theme
    ============================================================================ */
 function AdminLoginScreen({
   onAuthSuccess,
 }: {
   onAuthSuccess: (user: User, token: string) => void
 }) {
+  const [mode, setMode] = useState<"login" | "reset">("login")
   const [email, setEmail] = useState("angel.lou.castro@minilikha.com")
   const [password, setPassword] = useState("minilikha")
+  const [verification, setVerification] = useState("")
+  const [newResetPassword, setNewResetPassword] = useState("")
+  const [confirmResetPassword, setConfirmResetPassword] = useState("")
   const [error, setError] = useState("")
+  const [successMsg, setSuccessMsg] = useState("")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError("")
+    setSuccessMsg("")
     setLoading(true)
     try {
-      const res = await api.login(email, password)
-      if (res.user.role !== "admin" && res.user.role !== "staff") {
-        throw new Error(
-          "Access denied. Customer accounts must sign in on the Customer Shop (/).",
-        )
+      if (mode === "login") {
+        const res = await api.login(email, password)
+        if (res.user.role !== "admin" && res.user.role !== "staff") {
+          throw new Error(
+            "Access denied. Customer accounts must sign in on the Customer Shop (/).",
+          )
+        }
+        onAuthSuccess(res.user, res.token)
+      } else {
+        if (newResetPassword.length < 6) {
+          throw new Error("New password must be at least 6 characters.")
+        }
+        if (newResetPassword !== confirmResetPassword) {
+          throw new Error("New password and confirmation do not match.")
+        }
+        const res = await api.resetPassword({
+          email,
+          verification,
+          newPassword: newResetPassword,
+          scope: "admin",
+        })
+        setSuccessMsg(res.message)
+        setPassword(newResetPassword)
+        setNewResetPassword("")
+        setConfirmResetPassword("")
+        setVerification("")
+        setMode("login")
       }
-      onAuthSuccess(res.user, res.token)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed")
     } finally {
@@ -292,7 +425,9 @@ function AdminLoginScreen({
             id="admin-login-heading"
             className="mt-2.5 text-lg font-bold text-[#4a1936]"
           >
-            Admin & Staff Sign In
+            {mode === "login"
+              ? "Admin & Staff Sign In"
+              : "Recover Studio Account"}
           </h1>
           <p className="mt-1 text-xs text-[#9d5b7f]">
             Authorized studio account only. No public sign-up.
@@ -301,7 +436,7 @@ function AdminLoginScreen({
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
-            Admin Email
+            Studio Email
             <input
               type="email"
               value={email}
@@ -312,17 +447,67 @@ function AdminLoginScreen({
             />
           </label>
 
-          <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="h-12 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
-              required
-            />
-          </label>
+          {mode === "login" ? (
+            <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
+              <span className="flex items-center justify-between">
+                <span>Password</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("reset")
+                    setError("")
+                    setSuccessMsg("")
+                  }}
+                  className="text-[11px] font-bold text-[#be185d] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="h-12 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
+                required
+              />
+            </label>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
+                Verification (Registered Full Name or Last 4 Phone Digits)
+                <input
+                  value={verification}
+                  onChange={(e) => setVerification(e.target.value)}
+                  placeholder="e.g. Angel Lou Castro or 4567"
+                  className="h-11 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] outline-none focus:border-[#ec4899] focus:bg-white/95"
+                  required
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
+                New Password (min 6 chars)
+                <input
+                  type="password"
+                  value={newResetPassword}
+                  onChange={(e) => setNewResetPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  className="h-11 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] outline-none focus:border-[#ec4899] focus:bg-white/95"
+                  required
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
+                Confirm New Password
+                <input
+                  type="password"
+                  value={confirmResetPassword}
+                  onChange={(e) => setConfirmResetPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="h-11 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] outline-none focus:border-[#ec4899] focus:bg-white/95"
+                  required
+                />
+              </label>
+            </>
+          )}
 
           {error && (
             <p
@@ -332,28 +517,65 @@ function AdminLoginScreen({
               {error}
             </p>
           )}
+          {successMsg && (
+            <p
+              className="rounded-lg bg-emerald-50/90 px-3 py-2 text-xs font-semibold text-emerald-700"
+              role="status"
+            >
+              {successMsg}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="primary-button mt-1 h-12 w-full text-sm disabled:opacity-60"
           >
-            {loading ? "Signing in..." : "Sign in to Admin Portal"}
+            {loading
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign in to Admin Portal"
+                : "Verify & Reset Password"}
           </button>
+
+          {mode === "reset" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login")
+                setError("")
+              }}
+              className="rounded-xl border border-[#f5bfd8] bg-white/70 py-2.5 text-xs font-bold text-[#6b274e] transition hover:bg-white"
+            >
+              Back to Sign In
+            </button>
+          )}
         </form>
 
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("angel.lou.castro@minilikha.com")
-              setPassword("minilikha")
-            }}
-            className="w-full rounded-xl border border-white/80 bg-white/60 py-2 text-[11px] font-semibold text-[#be185d] backdrop-blur-sm transition hover:bg-white/85"
-          >
-            Fill Studio Admin Account
-          </button>
-        </div>
+        {mode === "login" && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEmail("angel.lou.castro@minilikha.com")
+                setPassword("minilikha")
+              }}
+              className="rounded-xl border border-white/80 bg-white/60 px-2 py-2 text-[11px] font-semibold text-[#be185d] backdrop-blur-sm transition hover:bg-white/85"
+            >
+              Studio Admin (Head)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail("staff@minilikha.com")
+                setPassword("staff123")
+              }}
+              className="rounded-xl border border-white/80 bg-white/60 px-2 py-2 text-[11px] font-semibold text-[#6b274e] backdrop-blur-sm transition hover:bg-white/85"
+            >
+              Studio Staff (Maria)
+            </button>
+          </div>
+        )}
 
         <p className="mt-5 text-center text-[11px] text-[#9d5b7f]">
           Copyright © 2026 MiniLikha Studio Admin

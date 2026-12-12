@@ -1,6 +1,7 @@
 import "dotenv/config"
 import fs from "node:fs"
 import path from "node:path"
+import crypto from "node:crypto"
 import express from "express"
 import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
@@ -30,6 +31,14 @@ ensureProductBucket().catch((err) => {
   console.warn("Product storage bucket check warning:", err.message)
 })
 
+export const STUDIO_BRANCHES = [
+  "MiniLikha Main Studio (QC)",
+  "MiniLikha Pasig Craft Hub",
+  "MiniLikha Makati Pop-Up",
+]
+
+const VAT_RATE = 0.12
+
 const SHIPPING_FEES = {
   "Store pickup": 0,
   "SPX Express": 85,
@@ -37,12 +46,163 @@ const SHIPPING_FEES = {
   "LBC Express": 120,
 }
 
+const MATERIAL_PRICE_DELTAS = {
+  "Japanese Glass Seed Beads": 0,
+  "Pastel Acrylic & Resin Beads": 0,
+  "Air-Dry Clay (Matte Pastel)": 20,
+  "Polymer Clay (Hand-Sculpted)": 25,
+  "Terracotta Clay (Artisan Fired)": 30,
+  "Freshwater Pearl": 65,
+  "Rose Quartz & Natural Crystal": 80,
+}
+
+function normalizeOrgName(raw) {
+  const trimmed = String(raw || "").trim()
+  if (!trimmed || trimmed === "Bead Charms") {
+    return STUDIO_BRANCHES[0]
+  }
+  return trimmed
+}
+
+// ============================================================================
+// Private Supabase Storage JSON Store for Suppliers Directory
+// ============================================================================
+const DATA_BUCKET = "minilikha-data"
+const SUPPLIERS_OBJECT = "suppliers.json"
+let suppliersCache = null
+let dataBucketEnsured = false
+
+const DEFAULT_SUPPLIERS = [
+  {
+    id: "sup-manila-bead",
+    code: "SUP-001",
+    name: "Manila Miyuki & Glass Bead Co.",
+    contact_person: "Clarisse Tan",
+    email: "orders@manilabeadco.ph",
+    phone: "09178204411",
+    address: "Quiapo Craft District, Manila",
+    org_name: "MiniLikha Main Studio (QC)",
+    materials_supplied: "Japanese Glass Seed Beads, Elastic Cord, Gold Clasps",
+    lead_time_days: 3,
+    status: "Active",
+    notes: "Primary supplier for Miyuki 11/0 & 8/0 glass seed beads and clasps.",
+    created_at: "2023-01-15T08:00:00.000Z",
+  },
+  {
+    id: "sup-terracraft",
+    code: "SUP-002",
+    name: "TerraCraft Clay & Kiln Supplies PH",
+    contact_person: "Marco Villanueva",
+    email: "supply@terracraftph.com",
+    phone: "09189331024",
+    address: "Marikina Artisan Park, Metro Manila",
+    org_name: "MiniLikha Main Studio (QC)",
+    materials_supplied: "Terracotta Clay, Air-Dry Clay, Satin Glaze & Sealers",
+    lead_time_days: 4,
+    status: "Active",
+    notes: "Artisan-grade terracotta and air-dry clay blocks for hand-sculpted charms.",
+    created_at: "2023-02-10T08:00:00.000Z",
+  },
+  {
+    id: "sup-polypastel",
+    code: "SUP-003",
+    name: "PolyPastel Studio Imports",
+    contact_person: "Hannah Soriano",
+    email: "hello@polypastel.ph",
+    phone: "09175540982",
+    address: "Kapitolyo, Pasig City",
+    org_name: "MiniLikha Pasig Craft Hub",
+    materials_supplied: "Polymer Clay Bars, Acrylic Flower Beads, Sculpting Tools",
+    lead_time_days: 2,
+    status: "Active",
+    notes: "Supplies pastel polymer clay condition bars and floral resin accents.",
+    created_at: "2023-04-05T08:00:00.000Z",
+  },
+  {
+    id: "sup-luxepearl",
+    code: "SUP-004",
+    name: "LuxePearl & Crystal Palawan",
+    contact_person: "Patricia Mendoza",
+    email: "wholesale@luxepearl.ph",
+    phone: "09208114590",
+    address: "Puerto Princesa / Makati Showroom",
+    org_name: "MiniLikha Makati Pop-Up",
+    materials_supplied: "Freshwater Pearls, Rose Quartz & Natural Crystal Beads",
+    lead_time_days: 5,
+    status: "Active",
+    notes: "Ethically sourced freshwater baroque pearls and genuine rose quartz.",
+    created_at: "2023-06-20T08:00:00.000Z",
+  },
+  {
+    id: "sup-packbloom",
+    code: "SUP-005",
+    name: "BloomPack Eco Studio Packaging",
+    contact_person: "Jerome Bautista",
+    email: "sales@bloompack.ph",
+    phone: "09173098821",
+    address: "Cubao, Quezon City",
+    org_name: "MiniLikha Pasig Craft Hub",
+    materials_supplied: "Organza Pouches, Velvet Gift Boxes, Care Cards",
+    lead_time_days: 3,
+    status: "Active",
+    notes: "Custom pink glassine & organza jewelry pouches for retail orders.",
+    created_at: "2024-01-12T08:00:00.000Z",
+  },
+]
+
+async function ensureDataBucket() {
+  if (dataBucketEnsured) return
+  const { data: buckets } = await supabase.storage.listBuckets()
+  const exists = (buckets || []).some((b) => b.name === DATA_BUCKET)
+  if (!exists) {
+    await supabase.storage.createBucket(DATA_BUCKET, { public: false })
+  }
+  dataBucketEnsured = true
+}
+
+async function loadSuppliers() {
+  if (suppliersCache) return suppliersCache
+  try {
+    await ensureDataBucket()
+    const { data, error } = await supabase.storage
+      .from(DATA_BUCKET)
+      .download(SUPPLIERS_OBJECT)
+    if (!error && data) {
+      const text = await data.text()
+      const parsed = JSON.parse(text)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        suppliersCache = parsed
+        return suppliersCache
+      }
+    }
+  } catch {
+    // initialize default suppliers below
+  }
+  suppliersCache = [...DEFAULT_SUPPLIERS]
+  await saveSuppliers(suppliersCache)
+  return suppliersCache
+}
+
+async function saveSuppliers(list) {
+  suppliersCache = list
+  try {
+    await ensureDataBucket()
+    const buf = Buffer.from(JSON.stringify(list, null, 2), "utf8")
+    await supabase.storage.from(DATA_BUCKET).upload(SUPPLIERS_OBJECT, buf, {
+      contentType: "application/json",
+      upsert: true,
+    })
+  } catch (err) {
+    console.warn("Suppliers storage sync warning:", err.message)
+  }
+}
+
 // ============================================================================
 // Live Stock Monitoring Hub (Active Customer Bags + Real-Time SSE Stream)
 // ============================================================================
 const ACTIVE_CART_TTL_MS = 5 * 60 * 1000
-const activeCarts = new Map() // sessionId -> { buyerName, stage, items: { [productId]: qty }, updatedAt }
-const stockEvents = [] // recent LiveStockEvent[]
+const activeCarts = new Map()
+const stockEvents = []
 const sseClients = new Set()
 
 function pruneStaleCarts() {
@@ -113,24 +273,164 @@ function generateTrackingNumber(shippingMethod) {
   }
 }
 
+// ============================================================================
+// Structured Metadata Encoders (Zero-DDL Compatibility with Live Supabase)
+// ============================================================================
+const PRODUCT_SPEC_RE = /^\[\[SPEC:([\s\S]*?)\]\]\n?/
+const ORDER_META_RE = /^\[\[META:([\s\S]*?)\]\]\n?/
 const CANCEL_PREFIX_RE = /^\[\[CANCEL_REASON:([\s\S]*?)\]\]\n?/
 
-function extractCancelAndNotes(row) {
-  const rawNotes = String(row?.admin_notes || "")
-  const match = CANCEL_PREFIX_RE.exec(rawNotes)
-  const embeddedReason = match ? match[1].trim() : ""
-  const cleanNotes = match ? rawNotes.slice(match[0].length).trim() : rawNotes
-  const cancelReason = String(row?.cancel_reason || embeddedReason || "").trim()
-  return { cancel_reason: cancelReason, admin_notes: cleanNotes }
+function inferDefaultMaterial(category = "", name = "") {
+  const text = `${category} ${name}`.toLowerCase()
+  if (text.includes("terracotta")) return "Terracotta Clay (Artisan Fired)"
+  if (text.includes("polymer") || text.includes("clay"))
+    return "Polymer Clay (Hand-Sculpted)"
+  if (text.includes("air-dry")) return "Air-Dry Clay (Matte Pastel)"
+  if (text.includes("pearl")) return "Freshwater Pearl"
+  if (text.includes("quartz") || text.includes("crystal"))
+    return "Rose Quartz & Natural Crystal"
+  if (text.includes("pastel") || text.includes("acrylic") || text.includes("kit"))
+    return "Pastel Acrylic & Resin Beads"
+  return "Japanese Glass Seed Beads"
 }
 
-function composeStoredAdminNotes(cleanNotes, cancelReason) {
+function inferDefaultSize(category = "") {
+  switch (category) {
+    case "Necklaces":
+      return "42cm Standard Choker"
+    case "Bracelets":
+      return "16.5cm Standard Wrist"
+    case "Charms":
+      return "3.5cm Clasp Charm"
+    case "DIY Kits":
+      return "18-Grid Organizer Box"
+    case "Clay Crafts":
+      return "6cm Artisan Piece"
+    default:
+      return "120g Curated Pack"
+  }
+}
+
+function extractProductSpec(row) {
+  const rawDesc = String(row?.description || "")
+  const match = PRODUCT_SPEC_RE.exec(rawDesc)
+  let parsed = {}
+  let cleanDesc = rawDesc
+  if (match) {
+    try {
+      parsed = JSON.parse(match[1]) || {}
+    } catch {
+      parsed = {}
+    }
+    cleanDesc = rawDesc.slice(match[0].length).trim()
+  }
+  return {
+    description: cleanDesc,
+    material_type:
+      parsed.material_type || inferDefaultMaterial(row?.category, row?.name),
+    size_dimensions: parsed.size_dimensions || inferDefaultSize(row?.category),
+    color_design: parsed.color_design || "Blush Pink & Pastel Multi",
+    customizable:
+      parsed.customizable !== undefined ? Boolean(parsed.customizable) : true,
+    raw_material_sku: parsed.raw_material_sku || "",
+  }
+}
+
+function composeProductDescription(cleanDesc, spec = {}) {
+  const meta = {
+    material_type: String(spec.material_type || "Japanese Glass Seed Beads").trim(),
+    size_dimensions: String(spec.size_dimensions || "16.5cm Standard").trim(),
+    color_design: String(spec.color_design || "Blush Pink & Gold").trim(),
+    customizable:
+      spec.customizable !== undefined ? Boolean(spec.customizable) : true,
+    raw_material_sku: String(spec.raw_material_sku || "").trim(),
+  }
+  const desc = String(cleanDesc || "").trim()
+  return desc
+    ? `[[SPEC:${JSON.stringify(meta)}]]\n${desc}`
+    : `[[SPEC:${JSON.stringify(meta)}]]`
+}
+
+function extractCancelAndNotes(row) {
+  let rawNotes = String(row?.admin_notes || "")
+  let meta = {}
+
+  const metaMatch = ORDER_META_RE.exec(rawNotes)
+  if (metaMatch) {
+    try {
+      meta = JSON.parse(metaMatch[1]) || {}
+    } catch {
+      meta = {}
+    }
+    rawNotes = rawNotes.slice(metaMatch[0].length)
+  }
+
+  const cancelMatch = CANCEL_PREFIX_RE.exec(rawNotes)
+  const embeddedReason = cancelMatch ? cancelMatch[1].trim() : ""
+  const cleanNotes = cancelMatch
+    ? rawNotes.slice(cancelMatch[0].length).trim()
+    : rawNotes.trim()
+  const cancelReason = String(row?.cancel_reason || embeddedReason || "").trim()
+
+  return { cancel_reason: cancelReason, admin_notes: cleanNotes, meta }
+}
+
+function composeStoredAdminNotes(cleanNotes, cancelReason, meta = null) {
+  const parts = []
+  if (meta && typeof meta === "object" && Object.keys(meta).length > 0) {
+    parts.push(`[[META:${JSON.stringify(meta)}]]`)
+  }
   const reason = String(cancelReason || "").trim()
+  if (reason) {
+    parts.push(`[[CANCEL_REASON:${reason}]]`)
+  }
   const notes = String(cleanNotes || "").trim()
-  if (!reason) return notes
-  return notes
-    ? `[[CANCEL_REASON:${reason}]]\n${notes}`
-    : `[[CANCEL_REASON:${reason}]]`
+  if (notes) {
+    parts.push(notes)
+  }
+  return parts.join("\n")
+}
+
+function parseMaterialAuditedCost(auditedStr) {
+  const raw = String(auditedStr || "")
+  const match = /₱\s*([0-9]+(?:\.[0-9]+)?)/.exec(raw)
+  const unit_cost = match ? Number(match[1]) : 95
+  const cleanAudited = raw.replace(/\s*·\s*Cost\s*₱[0-9.]+/i, "").trim()
+  return {
+    unit_cost,
+    audited: cleanAudited || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+  }
+}
+
+function composeMaterialAudited(dateLabel, unitCost) {
+  const label =
+    String(dateLabel || "").trim() ||
+    new Date().toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
+  const cost = Math.max(0, Number(unitCost) || 0)
+  return `${label} · Cost ₱${cost.toFixed(2)}`
+}
+
+function normalizeMaterial(m) {
+  const stock = Number(m.stock || 0)
+  const reorder = Number(m.reorder || 5)
+  const { unit_cost, audited } = parseMaterialAuditedCost(m.audited)
+  const computedStatus =
+    stock <= 0 ? "Out of Stock" : stock <= reorder ? "Low Stock" : "Sufficient"
+  return {
+    ...m,
+    org_name: normalizeOrgName(m.org_name),
+    stock,
+    reorder,
+    unit_cost,
+    audited,
+    status: computedStatus,
+    supplier: String(m.supplier || "Manila Miyuki & Glass Bead Co.").trim(),
+    image: m.image ? resolveBucketImageUrl(m.image) : "",
+  }
 }
 
 function sanitizeUser(row) {
@@ -189,33 +489,88 @@ async function findAccountByEmail(normalizedEmail) {
 
 function normalizeProduct(p, cartSummary = summarizeActiveCarts()) {
   const active = cartSummary.get(Number(p.id))
+  const spec = extractProductSpec(p)
+  const price = Number(p.price || 0)
+  const cost = Number(p.cost || 0) || +(price * 0.44).toFixed(2)
+  const reorder = Number(p.reorder_level || p.min_stock || 10)
   return {
     ...p,
+    org_name: normalizeOrgName(p.org_name),
     image: resolveBucketImageUrl(p.image),
-    price: Number(p.price),
-    stock: Number(p.stock),
-    reorder_level: Number(p.reorder_level),
+    price,
+    cost,
+    stock: Number(p.stock || 0),
+    reorder_level: reorder,
+    min_stock: Number(p.min_stock || reorder),
+    description: spec.description,
+    material_type: spec.material_type,
+    size_dimensions: spec.size_dimensions,
+    color_design: spec.color_design,
+    customizable: spec.customizable,
+    raw_material_sku: spec.raw_material_sku,
     in_carts: active ? active.qty : 0,
     active_buyers: active ? Array.from(active.buyers) : [],
   }
 }
 
+const ITEM_CUSTOM_RE = /^(.*?)\s*\[Material:\s*([^·\]]+)(?:\s*·\s*([^·\]]+))?(?:\s*·\s*([^\]]+))?\]\s*$/
+
+function parseOrderItemCustomization(rawName) {
+  const str = String(rawName || "")
+  const m = ITEM_CUSTOM_RE.exec(str)
+  if (!m) {
+    return {
+      product_name: str,
+      material_choice: "",
+      size_choice: "",
+      color_note: "",
+    }
+  }
+  return {
+    product_name: str,
+    material_choice: (m[2] || "").trim(),
+    size_choice: (m[3] || "").trim(),
+    color_note: (m[4] || "").trim(),
+  }
+}
+
 function normalizeOrder(o, items = []) {
-  const { cancel_reason, admin_notes } = extractCancelAndNotes(o)
+  const { cancel_reason, admin_notes, meta } = extractCancelAndNotes(o)
+  const subtotal = Number(o.subtotal || 0)
+  const shipping_fee = Number(o.shipping_fee || 0)
+  const total = Number(o.total || 0)
+  const vat_rate = Number(meta?.vat_rate || 12)
+  let vat_amount =
+    meta?.vat_amount !== undefined ? Number(meta.vat_amount) : undefined
+  if (vat_amount === undefined || Number.isNaN(vat_amount)) {
+    const diff = +(total - subtotal - shipping_fee).toFixed(2)
+    vat_amount =
+      diff > 0
+        ? diff
+        : +((subtotal * VAT_RATE) / (1 + VAT_RATE)).toFixed(2)
+  }
+
   return {
     ...o,
+    org_name: normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0]),
     cancel_reason,
     admin_notes,
-    subtotal: Number(o.subtotal),
-    shipping_fee: Number(o.shipping_fee),
-    total: Number(o.total),
-    items: items.map((i) => ({
-      ...i,
-      product_image: resolveBucketImageUrl(i.product_image),
-      unit_price: Number(i.unit_price),
-      quantity: Number(i.quantity),
-      line_total: Number(i.line_total),
-    })),
+    subtotal,
+    vat_rate,
+    vat_amount,
+    shipping_fee,
+    total,
+    items: items.map((i) => {
+      const parsed = parseOrderItemCustomization(i.product_name)
+      return {
+        ...i,
+        ...parsed,
+        product_image: resolveBucketImageUrl(i.product_image),
+        unit_price: Number(i.unit_price),
+        quantity: Number(i.quantity),
+        line_total: Number(i.line_total),
+      }
+    }),
   }
 }
 
@@ -235,6 +590,77 @@ async function attachOrderItems(orderRows) {
     byOrder.get(item.order_id).push(item)
   }
   return orderRows.map((o) => normalizeOrder(o, byOrder.get(o.id) || []))
+}
+
+// Helper: Match & adjust raw material stock when finished items are ordered, cancelled, or crafted
+async function adjustLinkedRawMaterialStock(materialHint, skuHint, orgName, deltaUnits) {
+  try {
+    const { data: allMats } = await supabase.from("materials").select("*")
+    if (!allMats || allMats.length === 0) return null
+
+    const hint = String(materialHint || "").toLowerCase()
+    let target = null
+    if (skuHint) {
+      target = allMats.find((m) => m.sku === skuHint)
+    }
+    if (!target && hint) {
+      const keywords = [
+        ["terracotta", "terracotta"],
+        ["polymer", "polymer"],
+        ["air-dry", "air-dry"],
+        ["pearl", "pearl"],
+        ["quartz", "quartz"],
+        ["crystal", "quartz"],
+        ["acrylic", "acrylic"],
+        ["glass", "seed"],
+      ]
+      for (const [trigger, matchWord] of keywords) {
+        if (hint.includes(trigger)) {
+          target =
+            allMats.find(
+              (m) =>
+                normalizeOrgName(m.org_name) === normalizeOrgName(orgName) &&
+                `${m.name} ${m.category}`.toLowerCase().includes(matchWord),
+            ) ||
+            allMats.find((m) =>
+              `${m.name} ${m.category}`.toLowerCase().includes(matchWord),
+            )
+          if (target) break
+        }
+      }
+    }
+    if (!target) {
+      target =
+        allMats.find(
+          (m) => normalizeOrgName(m.org_name) === normalizeOrgName(orgName),
+        ) || allMats[0]
+    }
+    if (!target) return null
+
+    const nextStock = Math.max(0, Number(target.stock || 0) + Number(deltaUnits))
+    const reorder = Number(target.reorder || 5)
+    const nextStatus =
+      nextStock <= 0
+        ? "Out of Stock"
+        : nextStock <= reorder
+          ? "Low Stock"
+          : "Sufficient"
+
+    const { data: updated } = await supabase
+      .from("materials")
+      .update({
+        stock: nextStock,
+        status: nextStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", target.id)
+      .select("*")
+      .maybeSingle()
+
+    return updated ? normalizeMaterial(updated) : null
+  } catch {
+    return null
+  }
 }
 
 async function requireAuth(req, res, next) {
@@ -274,7 +700,16 @@ async function requireAuth(req, res, next) {
 
 function requireAdmin(req, res, next) {
   if (!req.user || (req.user.role !== "admin" && req.user.role !== "staff")) {
-    return res.status(403).json({ error: "Admin access required." })
+    return res.status(403).json({ error: "Admin or staff access required." })
+  }
+  next()
+}
+
+function requireOwnerAdmin(req, res, next) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({
+      error: "Restricted action: Only the Studio Head / Admin account has permission.",
+    })
   }
   next()
 }
@@ -363,7 +798,6 @@ app.post("/api/stock/cart-sync", async (req, res) => {
     })
 
     if (prevJson !== nextJson || prevStage !== stage) {
-      // Broadcast silent stock sync only — do NOT log add-to-cart in transaction history
       broadcastLiveStock(null)
     }
 
@@ -432,7 +866,9 @@ app.post("/api/auth/register", async (req, res) => {
       role: "customer",
       table: targetTable,
     })
-    res.status(201).json({ token, user: sanitizeUser({ ...user, role: "customer" }) })
+    res
+      .status(201)
+      .json({ token, user: sanitizeUser({ ...user, role: "customer" }) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Registration failed." })
   }
@@ -457,6 +893,78 @@ app.post("/api/auth/login", async (req, res) => {
     res.json({ token, user: sanitizeUser(user) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Login failed." })
+  }
+})
+
+// Auth: Forgot / Reset Password Flow (Verifies email + registered full name or phone digits)
+app.post("/api/auth/reset-password", async (req, res) => {
+  try {
+    const {
+      email,
+      verification = "",
+      newPassword = "",
+      scope = "",
+    } = req.body || {}
+    if (!email?.trim() || !verification?.trim() || !newPassword) {
+      return res.status(400).json({
+        error:
+          "Email, account verification (registered full name or last 4 phone digits), and new password are required.",
+      })
+    }
+    if (String(newPassword).length < 6) {
+      return res
+        .status(400)
+        .json({ error: "New password must be at least 6 characters." })
+    }
+
+    const normalizedEmail = email.trim().toLowerCase()
+    const { user, table } = await findAccountByEmail(normalizedEmail)
+    if (!user || !table) {
+      return res
+        .status(404)
+        .json({ error: "No registered account found for that email address." })
+    }
+
+    if (scope === "customer" && user.role !== "customer") {
+      return res.status(403).json({
+        error: "Admin and staff passwords must be recovered on the /admin portal.",
+      })
+    }
+    if (scope === "admin" && user.role === "customer") {
+      return res.status(403).json({
+        error: "Customer passwords must be recovered on the Customer Shop (/).",
+      })
+    }
+
+    const verClean = String(verification).trim().toLowerCase()
+    const verDigits = verClean.replace(/\D/g, "")
+    const userDigits = String(user.phone || "").replace(/\D/g, "")
+    const userName = String(user.name || "").trim().toLowerCase()
+
+    const phoneMatches =
+      userDigits.length >= 4 &&
+      verDigits.length >= 4 &&
+      userDigits.endsWith(verDigits.slice(-4))
+    const nameMatches = userName && userName === verClean
+
+    if (!phoneMatches && !nameMatches) {
+      return res.status(400).json({
+        error:
+          "Verification did not match. Enter your exact registered Full Name or the last 4 digits of your registered phone number.",
+      })
+    }
+
+    const { error } = await supabase
+      .from(table)
+      .update({ password_hash: hashPassword(String(newPassword)) })
+      .eq("id", user.id)
+    if (error) throw error
+
+    res.json({
+      message: "Password reset successful! You can now sign in with your new password.",
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Password reset failed." })
   }
 })
 
@@ -488,7 +996,6 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
 
     const extra = {}
 
-    // Email change (must stay unique)
     if (email !== undefined) {
       const nextEmail = String(email).trim().toLowerCase()
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
@@ -497,24 +1004,26 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
       if (nextEmail !== req.user.email) {
         const { user: taken } = await findAccountByEmail(nextEmail)
         if (taken) {
-          return res.status(409).json({ error: "That email is already used by another account." })
+          return res
+            .status(409)
+            .json({ error: "That email is already used by another account." })
         }
         extra.email = nextEmail
       }
     }
 
-    // Password change (requires current password)
     if (newPassword) {
       if (!currentPassword || !verifyPassword(currentPassword, req.user.password_hash)) {
         return res.status(400).json({ error: "Current password is incorrect." })
       }
       if (String(newPassword).length < 6) {
-        return res.status(400).json({ error: "New password must be at least 6 characters." })
+        return res
+          .status(400)
+          .json({ error: "New password must be at least 6 characters." })
       }
       extra.password_hash = hashPassword(String(newPassword))
     }
 
-    // Profile photo upload to Supabase Storage bucket
     if (avatarDataUrl && String(avatarDataUrl).startsWith("data:image/")) {
       extra.avatar = await uploadDataUrlToProductBucket(
         avatarDataUrl,
@@ -554,7 +1063,9 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
   }
 })
 
-// Products: Public list (storefront & admin)
+// ============================================================================
+// Products (Finished Beadwork & Clay Crafts)
+// ============================================================================
 app.get("/api/products", async (_req, res) => {
   try {
     const { data, error } = await supabase
@@ -571,7 +1082,6 @@ app.get("/api/products", async (_req, res) => {
   }
 })
 
-// Products: Retrieve all stored product images directly from Supabase Storage bucket
 app.get("/api/products/bucket-images", async (_req, res) => {
   try {
     const images = await listProductBucketImages()
@@ -583,7 +1093,6 @@ app.get("/api/products/bucket-images", async (_req, res) => {
   }
 })
 
-// Products: Upload image directly to Supabase Storage bucket
 app.post(
   "/api/products/upload-image",
   requireAuth,
@@ -604,14 +1113,15 @@ app.post(
   },
 )
 
-// Products: Admin create (uploads picture to Supabase bucket + saves product to DB)
 app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       sku,
       name,
       category,
+      org_name = STUDIO_BRANCHES[0],
       price,
+      cost,
       stock = 15,
       reorder_level = 10,
       image = "",
@@ -619,6 +1129,11 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       imageFileName = "",
       badge = "",
       description = "",
+      material_type = "",
+      size_dimensions = "",
+      color_design = "",
+      customizable = true,
+      raw_material_sku = "",
     } = req.body || {}
     if (!name?.trim() || !category?.trim() || Number(price) <= 0) {
       return res.status(400).json({
@@ -627,6 +1142,12 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
     }
     const finalSku = sku?.trim() || `ML-${Date.now().toString().slice(-6)}`
     const numericStock = Math.max(0, Number(stock) || 0)
+    const numericPrice = Number(price)
+    const numericCost =
+      cost !== undefined && Number(cost) >= 0
+        ? Number(cost)
+        : +(numericPrice * 0.45).toFixed(2)
+    const numericReorder = Math.max(1, Number(reorder_level) || 10)
     const status = numericStock === 0 ? "Out of Stock" : "Active"
 
     let finalImageUrl = String(image || "").trim()
@@ -646,18 +1167,31 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       finalImageUrl = resolveBucketImageUrl(finalImageUrl)
     }
 
+    const storedDescription = composeProductDescription(description, {
+      material_type:
+        material_type || inferDefaultMaterial(category.trim(), name.trim()),
+      size_dimensions: size_dimensions || inferDefaultSize(category.trim()),
+      color_design: color_design || "Blush Pink & Pastel Multi",
+      customizable,
+      raw_material_sku,
+    })
+
     const { data: product, error } = await supabase
       .from("products")
       .insert({
         sku: finalSku,
         name: name.trim(),
         category: category.trim(),
-        price: Number(price),
+        org_name: normalizeOrgName(org_name),
+        price: numericPrice,
+        retail: numericPrice,
+        cost: numericCost,
         stock: numericStock,
-        reorder_level: Math.max(1, Number(reorder_level) || 10),
+        reorder_level: numericReorder,
+        min_stock: numericReorder,
         image: finalImageUrl,
         badge: badge.trim(),
-        description: description.trim(),
+        description: storedDescription,
         status,
       })
       .select("*")
@@ -668,7 +1202,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
     broadcastLiveStock({
       id: `evt-${Date.now()}-new`,
       type: "restocked",
-      message: `Admin added new product: ${normalized.name} (${normalized.stock} in stock)`,
+      message: `${req.user.role === "admin" ? "Admin" : "Staff"} added product: ${normalized.name} (${normalized.stock} in stock · ${normalized.org_name})`,
       productIds: [normalized.id],
       timestamp: new Date().toISOString(),
     })
@@ -678,7 +1212,6 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
-// Products: Admin update (uploads new picture to Supabase bucket if provided + updates DB)
 app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id)
@@ -689,11 +1222,14 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       .maybeSingle()
     if (!existing) return res.status(404).json({ error: "Product not found." })
 
+    const existingSpec = extractProductSpec(existing)
     const {
       sku,
       name,
       category,
+      org_name,
       price,
+      cost,
       stock,
       reorder_level,
       image,
@@ -701,11 +1237,27 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       imageFileName,
       badge,
       description,
+      material_type,
+      size_dimensions,
+      color_design,
+      customizable,
+      raw_material_sku,
       status,
     } = req.body || {}
+
     const nextStock =
       stock !== undefined ? Math.max(0, Number(stock)) : Number(existing.stock)
     const nextStatus = status || (nextStock === 0 ? "Out of Stock" : "Active")
+    const nextPrice =
+      price !== undefined ? Number(price) : Number(existing.price)
+    const nextCost =
+      cost !== undefined
+        ? Number(cost)
+        : Number(existing.cost || +(nextPrice * 0.45).toFixed(2))
+    const nextReorder =
+      reorder_level !== undefined
+        ? Number(reorder_level)
+        : Number(existing.reorder_level || 10)
 
     let nextImage = image?.trim() || existing.image
     if (imageDataUrl && String(imageDataUrl).startsWith("data:image/")) {
@@ -722,23 +1274,49 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       nextImage = resolveBucketImageUrl(nextImage)
     }
 
+    const storedDescription = composeProductDescription(
+      description !== undefined ? description : existingSpec.description,
+      {
+        material_type:
+          material_type !== undefined
+            ? material_type
+            : existingSpec.material_type,
+        size_dimensions:
+          size_dimensions !== undefined
+            ? size_dimensions
+            : existingSpec.size_dimensions,
+        color_design:
+          color_design !== undefined ? color_design : existingSpec.color_design,
+        customizable:
+          customizable !== undefined ? customizable : existingSpec.customizable,
+        raw_material_sku:
+          raw_material_sku !== undefined
+            ? raw_material_sku
+            : existingSpec.raw_material_sku,
+      },
+    )
+
     const { data: product, error } = await supabase
       .from("products")
       .update({
         sku: sku?.trim() || existing.sku,
         name: name?.trim() || existing.name,
         category: category?.trim() || existing.category,
-        price: price !== undefined ? Number(price) : Number(existing.price),
+        org_name:
+          org_name !== undefined
+            ? normalizeOrgName(org_name)
+            : normalizeOrgName(existing.org_name),
+        price: nextPrice,
+        retail: nextPrice,
+        cost: nextCost,
         stock: nextStock,
-        reorder_level:
-          reorder_level !== undefined
-            ? Number(reorder_level)
-            : Number(existing.reorder_level),
+        reorder_level: nextReorder,
+        min_stock: nextReorder,
         image: nextImage,
         badge: badge !== undefined ? badge.trim() : existing.badge,
-        description:
-          description !== undefined ? description.trim() : existing.description,
+        description: storedDescription,
         status: nextStatus,
+        updated_at: new Date().toISOString(),
       })
       .eq("id", id)
       .select("*")
@@ -752,7 +1330,7 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
         ? {
             id: `evt-${Date.now()}-upd`,
             type: "restocked",
-            message: `Admin updated ${normalized.name} stock: ${existing.stock} → ${normalized.stock} (${stockDelta > 0 ? `+${stockDelta}` : stockDelta})`,
+            message: `${req.user.name} updated ${normalized.name} stock: ${existing.stock} → ${normalized.stock} (${stockDelta > 0 ? `+${stockDelta}` : stockDelta})`,
             productIds: [normalized.id],
             deltas: { [normalized.id]: stockDelta },
             timestamp: new Date().toISOString(),
@@ -765,46 +1343,478 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
-// Products: Admin delete
-app.delete("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const id = Number(req.params.id)
-    const { data: existing } = await supabase
-      .from("products")
-      .select("id")
-      .eq("id", id)
-      .maybeSingle()
-    if (!existing) return res.status(404).json({ error: "Product not found." })
+// Craft / Produce Finished Product Batch (Deducts Raw Material & Increments Finished Product)
+app.post(
+  "/api/products/:id/craft",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id)
+      const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1))
+      const materialUnitsUsed = Math.max(
+        1,
+        Math.floor(Number(req.body?.materialUnitsUsed) || quantity),
+      )
+      const materialId = String(req.body?.materialId || "").trim()
 
-    const { count } = await supabase
-      .from("order_items")
-      .select("*", { count: "exact", head: true })
-      .eq("product_id", id)
-
-    if ((count || 0) > 0) {
-      await supabase
+      const { data: existing } = await supabase
         .from("products")
-        .update({ status: "Draft", stock: 0 })
+        .select("*")
         .eq("id", id)
-      return res.json({
-        archived: true,
-        message: "Product has existing orders and was archived instead.",
-      })
-    }
+        .maybeSingle()
+      if (!existing) {
+        return res.status(404).json({ error: "Finished product not found." })
+      }
+      const spec = extractProductSpec(existing)
 
-    await supabase.from("products").delete().eq("id", id)
-    res.json({ deleted: true })
+      let targetMat = null
+      if (materialId) {
+        const { data: m } = await supabase
+          .from("materials")
+          .select("*")
+          .eq("id", materialId)
+          .maybeSingle()
+        targetMat = m
+      } else if (spec.raw_material_sku) {
+        const { data: m } = await supabase
+          .from("materials")
+          .select("*")
+          .eq("sku", spec.raw_material_sku)
+          .maybeSingle()
+        targetMat = m
+      }
+
+      if (targetMat && Number(targetMat.stock) < materialUnitsUsed) {
+        return res.status(400).json({
+          error: `Insufficient raw material "${targetMat.name}" (${targetMat.stock} ${targetMat.unit} left, need ${materialUnitsUsed}). Please restock from ${targetMat.supplier || "supplier"} first.`,
+        })
+      }
+
+      let updatedMaterial = null
+      if (targetMat) {
+        const nextMatStock = Math.max(
+          0,
+          Number(targetMat.stock) - materialUnitsUsed,
+        )
+        const nextMatStatus =
+          nextMatStock <= 0
+            ? "Out of Stock"
+            : nextMatStock <= Number(targetMat.reorder || 5)
+              ? "Low Stock"
+              : "Sufficient"
+        const { data: mUpd } = await supabase
+          .from("materials")
+          .update({
+            stock: nextMatStock,
+            status: nextMatStatus,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", targetMat.id)
+          .select("*")
+          .single()
+        updatedMaterial = normalizeMaterial(mUpd)
+      } else {
+        updatedMaterial = await adjustLinkedRawMaterialStock(
+          spec.material_type,
+          spec.raw_material_sku,
+          existing.org_name,
+          -materialUnitsUsed,
+        )
+      }
+
+      const nextProdStock = Number(existing.stock) + quantity
+      const { data: updatedProd, error: prodErr } = await supabase
+        .from("products")
+        .update({
+          stock: nextProdStock,
+          status: "Active",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .select("*")
+        .single()
+      if (prodErr) throw prodErr
+
+      const normalizedProd = normalizeProduct(updatedProd)
+      const matNote = updatedMaterial
+        ? ` (used ${materialUnitsUsed} ${updatedMaterial.unit} of ${updatedMaterial.name})`
+        : ""
+      broadcastLiveStock({
+        id: `evt-${Date.now()}-craft`,
+        type: "restocked",
+        message: `Crafted +${quantity} ${normalizedProd.name}${matNote} → ${normalizedProd.stock} in stock`,
+        productIds: [normalizedProd.id],
+        deltas: { [normalizedProd.id]: quantity },
+        timestamp: new Date().toISOString(),
+      })
+
+      res.json({
+        product: normalizedProd,
+        material: updatedMaterial,
+        message: `Crafted +${quantity} ${normalizedProd.name}${matNote}`,
+      })
+    } catch (err) {
+      res.status(500).json({ error: err.message || "Production run failed." })
+    }
+  },
+)
+
+// Owner Admin ONLY: Delete product
+app.delete(
+  "/api/products/:id",
+  requireAuth,
+  requireOwnerAdmin,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id)
+      const { data: existing } = await supabase
+        .from("products")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle()
+      if (!existing) return res.status(404).json({ error: "Product not found." })
+
+      const { count } = await supabase
+        .from("order_items")
+        .select("*", { count: "exact", head: true })
+        .eq("product_id", id)
+
+      if ((count || 0) > 0) {
+        await supabase
+          .from("products")
+          .update({ status: "Draft", stock: 0 })
+          .eq("id", id)
+        return res.json({
+          archived: true,
+          message: "Product has historical orders and was archived safely.",
+        })
+      }
+
+      await supabase.from("products").delete().eq("id", id)
+      res.json({ deleted: true })
+    } catch (err) {
+      res.status(500).json({ error: err.message || "Could not delete product." })
+    }
+  },
+)
+
+// ============================================================================
+// Raw Materials & Supplies (`materials` table in Supabase)
+// ============================================================================
+app.get("/api/materials", requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("materials")
+      .select("*")
+      .order("created_at", { ascending: true })
+    if (error) throw error
+    res.json({ materials: (data || []).map(normalizeMaterial) })
   } catch (err) {
-    res.status(500).json({ error: err.message || "Could not delete product." })
+    res
+      .status(500)
+      .json({ error: err.message || "Failed to load raw materials." })
   }
 })
 
-// Orders: Customer places order (persisted to their account + sent to Admin)
+app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const {
+      sku,
+      name,
+      category = "Glass Beads",
+      org_name = STUDIO_BRANCHES[0],
+      stock = 20,
+      reorder = 8,
+      unit = "packs",
+      unit_cost = 120,
+      supplier = "Manila Miyuki & Glass Bead Co.",
+      image = "",
+    } = req.body || {}
+
+    if (!name?.trim()) {
+      return res.status(400).json({ error: "Raw material name is required." })
+    }
+
+    const numericStock = Math.max(0, Math.floor(Number(stock) || 0))
+    const numericReorder = Math.max(1, Math.floor(Number(reorder) || 5))
+    const status =
+      numericStock <= 0
+        ? "Out of Stock"
+        : numericStock <= numericReorder
+          ? "Low Stock"
+          : "Sufficient"
+
+    const { data: created, error } = await supabase
+      .from("materials")
+      .insert({
+        sku: sku?.trim() || `MAT-${Date.now().toString().slice(-4)}`,
+        org_name: normalizeOrgName(org_name),
+        name: name.trim(),
+        category: category.trim(),
+        stock: numericStock,
+        reorder: numericReorder,
+        unit: unit.trim() || "packs",
+        supplier: supplier.trim(),
+        status,
+        audited: composeMaterialAudited("", unit_cost),
+        image: image ? resolveBucketImageUrl(image) : "",
+      })
+      .select("*")
+      .single()
+
+    if (error) throw error
+    res.status(201).json({ material: normalizeMaterial(created) })
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: err.message || "Failed to create raw material." })
+  }
+})
+
+app.put("/api/materials/:id", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = req.params.id
+    const { data: existing } = await supabase
+      .from("materials")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle()
+    if (!existing) {
+      return res.status(404).json({ error: "Raw material not found." })
+    }
+
+    const prevParsed = parseMaterialAuditedCost(existing.audited)
+    const nextStock =
+      req.body?.stock !== undefined
+        ? Math.max(0, Math.floor(Number(req.body.stock) || 0))
+        : Number(existing.stock)
+    const nextReorder =
+      req.body?.reorder !== undefined
+        ? Math.max(1, Math.floor(Number(req.body.reorder) || 5))
+        : Number(existing.reorder)
+    const nextCost =
+      req.body?.unit_cost !== undefined
+        ? Number(req.body.unit_cost)
+        : prevParsed.unit_cost
+    const nextStatus =
+      nextStock <= 0
+        ? "Out of Stock"
+        : nextStock <= nextReorder
+          ? "Low Stock"
+          : "Sufficient"
+
+    const { data: updated, error } = await supabase
+      .from("materials")
+      .update({
+        sku: req.body?.sku?.trim() || existing.sku,
+        name: req.body?.name?.trim() || existing.name,
+        category: req.body?.category?.trim() || existing.category,
+        org_name:
+          req.body?.org_name !== undefined
+            ? normalizeOrgName(req.body.org_name)
+            : normalizeOrgName(existing.org_name),
+        stock: nextStock,
+        reorder: nextReorder,
+        unit: req.body?.unit?.trim() || existing.unit,
+        supplier:
+          req.body?.supplier !== undefined
+            ? req.body.supplier.trim()
+            : existing.supplier,
+        status: nextStatus,
+        audited: composeMaterialAudited("", nextCost),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select("*")
+      .single()
+
+    if (error) throw error
+    res.json({ material: normalizeMaterial(updated) })
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: err.message || "Failed to update raw material." })
+  }
+})
+
+app.delete(
+  "/api/materials/:id",
+  requireAuth,
+  requireOwnerAdmin,
+  async (req, res) => {
+    try {
+      const { error } = await supabase
+        .from("materials")
+        .delete()
+        .eq("id", req.params.id)
+      if (error) throw error
+      res.json({ deleted: true })
+    } catch (err) {
+      res
+        .status(500)
+        .json({ error: err.message || "Failed to delete raw material." })
+    }
+  },
+)
+
+// ============================================================================
+// Suppliers Directory (`/api/suppliers`, synced with `materials.supplier`)
+// ============================================================================
+app.get("/api/suppliers", requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const [suppliers, { data: materials }] = await Promise.all([
+      loadSuppliers(),
+      supabase.from("materials").select("supplier"),
+    ])
+    const countMap = new Map()
+    for (const m of materials || []) {
+      const s = String(m.supplier || "").trim()
+      if (s) countMap.set(s, (countMap.get(s) || 0) + 1)
+    }
+    const enriched = suppliers.map((sup) => ({
+      ...sup,
+      org_name: normalizeOrgName(sup.org_name),
+      linked_materials_count: countMap.get(sup.name) || 0,
+    }))
+    res.json({ suppliers: enriched })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Failed to load suppliers." })
+  }
+})
+
+app.post("/api/suppliers", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const {
+      code,
+      name,
+      contact_person = "",
+      email = "",
+      phone = "",
+      address = "",
+      org_name = STUDIO_BRANCHES[0],
+      materials_supplied = "",
+      lead_time_days = 3,
+      status = "Active",
+      notes = "",
+    } = req.body || {}
+    if (!name?.trim()) {
+      return res.status(400).json({ error: "Supplier name is required." })
+    }
+    const list = await loadSuppliers()
+    const created = {
+      id: `sup-${crypto.randomUUID().slice(0, 8)}`,
+      code:
+        code?.trim() ||
+        `SUP-${String(list.length + 1).padStart(3, "0")}`,
+      name: name.trim(),
+      contact_person: contact_person.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      org_name: normalizeOrgName(org_name),
+      materials_supplied: materials_supplied.trim(),
+      lead_time_days: Math.max(1, Number(lead_time_days) || 3),
+      status: status === "On Hold" ? "On Hold" : "Active",
+      notes: notes.trim(),
+      created_at: new Date().toISOString(),
+    }
+    const next = [...list, created]
+    await saveSuppliers(next)
+    res.status(201).json({ supplier: { ...created, linked_materials_count: 0 } })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Failed to add supplier." })
+  }
+})
+
+app.put("/api/suppliers/:id", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const list = await loadSuppliers()
+    const idx = list.findIndex((s) => s.id === req.params.id)
+    if (idx === -1) {
+      return res.status(404).json({ error: "Supplier not found." })
+    }
+    const prev = list[idx]
+    const nextName = req.body?.name?.trim() || prev.name
+    const updated = {
+      ...prev,
+      code: req.body?.code?.trim() || prev.code,
+      name: nextName,
+      contact_person:
+        req.body?.contact_person !== undefined
+          ? req.body.contact_person.trim()
+          : prev.contact_person,
+      email:
+        req.body?.email !== undefined ? req.body.email.trim() : prev.email,
+      phone:
+        req.body?.phone !== undefined ? req.body.phone.trim() : prev.phone,
+      address:
+        req.body?.address !== undefined
+          ? req.body.address.trim()
+          : prev.address,
+      org_name:
+        req.body?.org_name !== undefined
+          ? normalizeOrgName(req.body.org_name)
+          : normalizeOrgName(prev.org_name),
+      materials_supplied:
+        req.body?.materials_supplied !== undefined
+          ? req.body.materials_supplied.trim()
+          : prev.materials_supplied,
+      lead_time_days:
+        req.body?.lead_time_days !== undefined
+          ? Math.max(1, Number(req.body.lead_time_days) || 3)
+          : prev.lead_time_days,
+      status: req.body?.status === "On Hold" ? "On Hold" : "Active",
+      notes:
+        req.body?.notes !== undefined ? req.body.notes.trim() : prev.notes,
+    }
+    const nextList = [...list]
+    nextList[idx] = updated
+    await saveSuppliers(nextList)
+
+    if (nextName !== prev.name) {
+      await supabase
+        .from("materials")
+        .update({ supplier: nextName })
+        .eq("supplier", prev.name)
+    }
+
+    res.json({ supplier: updated })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Failed to update supplier." })
+  }
+})
+
+app.delete(
+  "/api/suppliers/:id",
+  requireAuth,
+  requireOwnerAdmin,
+  async (req, res) => {
+    try {
+      const list = await loadSuppliers()
+      const next = list.filter((s) => s.id !== req.params.id)
+      if (next.length === list.length) {
+        return res.status(404).json({ error: "Supplier not found." })
+      }
+      await saveSuppliers(next)
+      res.json({ deleted: true })
+    } catch (err) {
+      res
+        .status(500)
+        .json({ error: err.message || "Failed to delete supplier." })
+    }
+  },
+)
+
+// ============================================================================
+// Orders & Sales Workflow (Customizable Bead Materials + 12% VAT + Branch Sync)
+// ============================================================================
 app.post("/api/orders", requireAuth, async (req, res) => {
   try {
     const {
       items,
       sessionId = "",
+      org_name = "",
       customer_name,
       customer_phone,
       shipping_method,
@@ -837,7 +1847,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         .json({ error: "Please select a bank for Bank transfer." })
     }
 
-    const productIds = items.map((e) => Number(e.productId))
+    const productIds = [...new Set(items.map((e) => Number(e.productId)))]
     const { data: dbProducts, error: prodErr } = await supabase
       .from("products")
       .select("*")
@@ -845,30 +1855,66 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     if (prodErr) throw prodErr
 
     const productMap = new Map((dbProducts || []).map((p) => [p.id, p]))
+    const qtyByProduct = new Map()
+    for (const entry of items) {
+      const pid = Number(entry.productId)
+      const q = Math.max(1, Math.floor(Number(entry.quantity) || 0))
+      qtyByProduct.set(pid, (qtyByProduct.get(pid) || 0) + q)
+    }
+    for (const [pid, totalQty] of qtyByProduct.entries()) {
+      const product = productMap.get(pid)
+      if (!product) {
+        return res.status(404).json({ error: `Product #${pid} not found.` })
+      }
+      if (Number(product.stock) < totalQty) {
+        return res.status(400).json({
+          error: `Not enough stock for ${product.name} (${product.stock} left).`,
+        })
+      }
+    }
+
     const resolvedItems = []
     let subtotal = 0
 
     for (const entry of items) {
       const product = productMap.get(Number(entry.productId))
+      const spec = extractProductSpec(product)
       const qty = Math.max(1, Math.floor(Number(entry.quantity) || 0))
-      if (!product) {
-        return res
-          .status(404)
-          .json({ error: `Product #${entry.productId} not found.` })
-      }
-      if (Number(product.stock) < qty) {
-        return res.status(400).json({
-          error: `Not enough stock for ${product.name} (${product.stock} left).`,
-        })
-      }
-      const unitPrice = Number(product.price)
-      const lineTotal = unitPrice * qty
-      subtotal += lineTotal
-      resolvedItems.push({ product, quantity: qty, unitPrice, lineTotal })
+      const materialChoice = String(entry.material_choice || "").trim()
+      const sizeChoice = String(entry.size_choice || "").trim()
+      const colorNote = String(entry.color_note || "").trim()
+      const materialDelta =
+        materialChoice in MATERIAL_PRICE_DELTAS
+          ? MATERIAL_PRICE_DELTAS[materialChoice]
+          : 0
+
+      const unitPrice = +(Number(product.price) + materialDelta).toFixed(2)
+      const lineTotal = +(unitPrice * qty).toFixed(2)
+      subtotal = +(subtotal + lineTotal).toFixed(2)
+
+      const customParts = [materialChoice, sizeChoice, colorNote].filter(Boolean)
+      const displayName = customParts.length
+        ? `${product.name} [Material: ${customParts.join(" · ")}]`
+        : product.name
+
+      resolvedItems.push({
+        product,
+        spec,
+        quantity: qty,
+        unitPrice,
+        lineTotal,
+        displayName,
+        materialChoice: materialChoice || spec.material_type,
+      })
     }
 
+    const orderOrg = normalizeOrgName(
+      org_name || resolvedItems[0]?.product?.org_name || STUDIO_BRANCHES[0],
+    )
+    const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
     const shippingFee = subtotal >= 1000 ? 0 : SHIPPING_FEES[shipping_method]
-    const total = subtotal + shippingFee
+    const total = +(subtotal + vatAmount + shippingFee).toFixed(2)
+
     const paymentStatus =
       payment_method === "Cash on delivery"
         ? "Awaiting COD"
@@ -891,6 +1937,12 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         ? `${req.user.id_type}: ${req.user.id_number}`
         : ""
 
+    const storedNotes = composeStoredAdminNotes("", "", {
+      vat_rate: 12,
+      vat_amount: vatAmount,
+      org_name: orderOrg,
+    })
+
     const { data: createdOrder, error: orderErr } = await supabase
       .from("orders")
       .insert({
@@ -900,7 +1952,8 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         customer_email: req.user.email,
         customer_phone: customer_phone.trim(),
         shipping_method,
-        shipping_address: shipping_address?.trim() || "Pickup at MiniLikha Studio",
+        shipping_address:
+          shipping_address?.trim() || `Pickup at ${orderOrg}`,
         account_address: accountAddress,
         delivery_notes: delivery_notes.trim(),
         customer_id_info: customerIdInfo,
@@ -911,7 +1964,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         payment_status: paymentStatus,
         order_status: "Pending",
         tracking_number: trackingNumber,
-        admin_notes: "",
+        admin_notes: storedNotes,
         subtotal,
         shipping_fee: shippingFee,
         total,
@@ -924,7 +1977,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     const orderItemsPayload = resolvedItems.map((item) => ({
       order_id: createdOrder.id,
       product_id: item.product.id,
-      product_name: item.product.name,
+      product_name: item.displayName,
       product_image: item.product.image,
       unit_price: item.unitPrice,
       quantity: item.quantity,
@@ -936,15 +1989,49 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       .insert(orderItemsPayload)
     if (itemsErr) throw itemsErr
 
-    for (const item of resolvedItems) {
-      const nextStock = Math.max(0, Number(item.product.stock) - item.quantity)
+    // Deduct finished product stock AND linked raw material stock
+    for (const [pid, totalQty] of qtyByProduct.entries()) {
+      const prod = productMap.get(pid)
+      const nextStock = Math.max(0, Number(prod.stock) - totalQty)
       await supabase
         .from("products")
         .update({
           stock: nextStock,
           status: nextStock <= 0 ? "Out of Stock" : "Active",
         })
-        .eq("id", item.product.id)
+        .eq("id", pid)
+    }
+    for (const item of resolvedItems) {
+      await adjustLinkedRawMaterialStock(
+        item.materialChoice,
+        item.spec.raw_material_sku,
+        orderOrg,
+        -item.quantity,
+      )
+    }
+
+    // Mirror financial fact record into `transactions` table (with 12% tax_rate & org_name)
+    try {
+      await supabase.from("transactions").insert({
+        invoice_no: orderNumber,
+        org_name: orderOrg,
+        customer_name: customer_name.trim(),
+        product_summary: resolvedItems
+          .map((i) => `${i.quantity}x ${i.displayName}`)
+          .join(", ")
+          .slice(0, 240),
+        division: resolvedItems[0]?.product?.category || "Beadwork",
+        tx_date: new Date().toISOString().slice(0, 10),
+        items_count: resolvedItems.reduce((s, i) => s + i.quantity, 0),
+        subtotal,
+        tax_rate: 12,
+        tax_amount: vatAmount,
+        amount: total,
+        payment_method,
+        status: "Pending",
+      })
+    } catch {
+      // non-blocking mirror
     }
 
     if (save_address && shipping_method !== "Store pickup" && req.body.address_parts) {
@@ -977,19 +2064,18 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     }
 
     const deltas = {}
+    for (const [pid, totalQty] of qtyByProduct.entries()) {
+      deltas[pid] = -totalQty
+    }
     const boughtSummary = resolvedItems
-      .map((item) => {
-        const left = Math.max(0, Number(item.product.stock) - item.quantity)
-        deltas[item.product.id] = -item.quantity
-        return `${item.quantity}× ${item.product.name} (${left} left)`
-      })
+      .map((item) => `${item.quantity}× ${item.displayName}`)
       .join(", ")
 
     broadcastLiveStock({
       id: `evt-${Date.now()}-buy`,
       type: "purchased",
-      message: `Order ${orderNumber} by ${customer_name.trim()}: ${boughtSummary}`,
-      productIds: resolvedItems.map((i) => i.product.id),
+      message: `Order ${orderNumber} (${orderOrg}) by ${customer_name.trim()}: ${boughtSummary} · Total ₱${total.toFixed(2)} (incl. 12% VAT ₱${vatAmount.toFixed(2)})`,
+      productIds: [...qtyByProduct.keys()],
       deltas,
       timestamp: new Date().toISOString(),
     })
@@ -1030,7 +2116,11 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       })
     }
 
-    // Restore stock for each item in the cancelled order
+    const { admin_notes: cleanExistingNotes, meta } =
+      extractCancelAndNotes(existing)
+    const orderOrg = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
+
+    // Restore finished product stock AND raw material stock
     const { data: items } = await supabase
       .from("order_items")
       .select("*")
@@ -1041,7 +2131,7 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
         (cancelDeltas[item.product_id] || 0) + Number(item.quantity)
       const { data: prod } = await supabase
         .from("products")
-        .select("stock")
+        .select("*")
         .eq("id", item.product_id)
         .maybeSingle()
       if (prod) {
@@ -1053,10 +2143,21 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
           })
           .eq("id", item.product_id)
       }
+      const parsed = parseOrderItemCustomization(item.product_name)
+      const spec = prod ? extractProductSpec(prod) : {}
+      await adjustLinkedRawMaterialStock(
+        parsed.material_choice || spec.material_type,
+        spec.raw_material_sku,
+        orderOrg,
+        Number(item.quantity),
+      )
     }
 
-    const { admin_notes: cleanExistingNotes } = extractCancelAndNotes(existing)
-    const storedNotes = composeStoredAdminNotes(cleanExistingNotes, reason)
+    const storedNotes = composeStoredAdminNotes(
+      cleanExistingNotes,
+      reason,
+      meta,
+    )
     const nextPaymentStatus =
       existing.payment_status === "Paid" ? "Refunded" : existing.payment_status
 
@@ -1073,10 +2174,19 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       .single()
 
     if (error) throw error
+    try {
+      await supabase
+        .from("transactions")
+        .update({ status: "Cancelled", updated_at: new Date().toISOString() })
+        .eq("invoice_no", existing.order_number)
+    } catch {
+      // ignore
+    }
+
     broadcastLiveStock({
       id: `evt-${Date.now()}-cancel`,
       type: "cancelled",
-      message: `Order ${existing.order_number} cancelled by ${existing.customer_name} — stock restored (${reason})`,
+      message: `Order ${existing.order_number} cancelled by ${existing.customer_name} — finished & raw material stock restored (${reason})`,
       productIds: Object.keys(cancelDeltas).map(Number),
       deltas: cancelDeltas,
       timestamp: new Date().toISOString(),
@@ -1088,14 +2198,13 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
   }
 })
 
-// Orders: Logged-in customer's own order history
 app.get("/api/orders/my", requireAuth, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("orders")
       .select("*")
       .eq("user_id", req.user.id)
-      .order("id", { ascending: false })
+      .order("placed_at", { ascending: false })
     if (error) throw error
     res.json({ orders: await attachOrderItems(data || []) })
   } catch (err) {
@@ -1103,13 +2212,12 @@ app.get("/api/orders/my", requireAuth, async (req, res) => {
   }
 })
 
-// Orders: Admin views ALL orders & receipts
 app.get("/api/orders", requireAuth, requireAdmin, async (_req, res) => {
   try {
     const { data, error } = await supabase
       .from("orders")
       .select("*")
-      .order("id", { ascending: false })
+      .order("placed_at", { ascending: false })
     if (error) throw error
     res.json({ orders: await attachOrderItems(data || []) })
   } catch (err) {
@@ -1117,7 +2225,6 @@ app.get("/api/orders", requireAuth, requireAdmin, async (_req, res) => {
   }
 })
 
-// Orders: Admin processes order & receipt
 app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) => {
   try {
     const orderId = Number(req.params.id)
@@ -1156,6 +2263,13 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       ? payment_status
       : existing.payment_status
 
+    const {
+      cancel_reason: existingCancelReason,
+      admin_notes: existingCleanNotes,
+      meta,
+    } = extractCancelAndNotes(existing)
+    const orderOrg = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
+
     // Restore stock if transitioning into Cancelled from a non-cancelled status
     if (existing.order_status !== "Cancelled" && nextOrderStatus === "Cancelled") {
       const { data: items } = await supabase
@@ -1165,7 +2279,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       for (const item of items || []) {
         const { data: prod } = await supabase
           .from("products")
-          .select("stock")
+          .select("*")
           .eq("id", item.product_id)
           .maybeSingle()
         if (prod) {
@@ -1177,13 +2291,17 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
             })
             .eq("id", item.product_id)
         }
+        const parsed = parseOrderItemCustomization(item.product_name)
+        const spec = prod ? extractProductSpec(prod) : {}
+        await adjustLinkedRawMaterialStock(
+          parsed.material_choice || spec.material_type,
+          spec.raw_material_sku,
+          orderOrg,
+          Number(item.quantity),
+        )
       }
     }
 
-    const {
-      cancel_reason: existingCancelReason,
-      admin_notes: existingCleanNotes,
-    } = extractCancelAndNotes(existing)
     const nextCleanNotes =
       admin_notes !== undefined
         ? String(admin_notes).trim()
@@ -1191,6 +2309,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
     const finalStoredNotes = composeStoredAdminNotes(
       nextCleanNotes,
       existingCancelReason,
+      meta,
     )
 
     const { data: updated, error } = await supabase
@@ -1210,6 +2329,18 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .single()
 
     if (error) throw error
+    try {
+      await supabase
+        .from("transactions")
+        .update({
+          status: nextOrderStatus,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("invoice_no", existing.order_number)
+    } catch {
+      // ignore
+    }
+
     broadcastLiveStock({
       id: `evt-${Date.now()}-status`,
       type: nextOrderStatus === "Cancelled" ? "cancelled" : "purchased",
@@ -1224,9 +2355,14 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
   }
 })
 
-// Admin: Dashboard summary
-app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => {
+// ============================================================================
+// Admin & Staff Dashboard Fact-Table Aggregations (With Organization Filtering)
+// ============================================================================
+app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (req, res) => {
   try {
+    const selectedOrg = String(req.query?.org || "").trim()
+    const filterByOrg = Boolean(selectedOrg && selectedOrg !== "All")
+
     const splitReady = await isSplitAccountsReady()
     const customerCountQuery = splitReady
       ? supabase.from("customers").select("*", { count: "exact", head: true })
@@ -1235,50 +2371,148 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => 
           .select("*", { count: "exact", head: true })
           .eq("role", "customer")
 
-    const [{ data: orders }, { data: products }, { count: totalCustomers }] =
-      await Promise.all([
-        supabase
-          .from("orders")
-          .select("*")
-          .order("id", { ascending: false }),
-        supabase.from("products").select("*").order("stock", { ascending: true }),
-        customerCountQuery,
-      ])
+    const [
+      { data: rawOrders },
+      { data: rawProducts },
+      { data: rawMaterials },
+      { count: totalCustomers },
+    ] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .order("placed_at", { ascending: false }),
+      supabase.from("products").select("*").order("stock", { ascending: true }),
+      supabase.from("materials").select("*").order("stock", { ascending: true }),
+      customerCountQuery,
+    ])
 
-    const allOrders = orders || []
-    const totalSales = allOrders
-      .filter((o) => o.order_status !== "Cancelled")
-      .reduce((sum, o) => sum + Number(o.total), 0)
-    const totalOrders = allOrders.length
-    const pendingOrders = allOrders.filter((o) =>
+    const cartSummary = summarizeActiveCarts()
+    const normalizedOrders = (rawOrders || []).map((o) => normalizeOrder(o, []))
+    const normalizedProducts = (rawProducts || [])
+      .filter((p) => p.status !== "Draft")
+      .map((p) => normalizeProduct(p, cartSummary))
+    const normalizedMaterials = (rawMaterials || []).map(normalizeMaterial)
+
+    // Discover all branches dynamically + canonical branches
+    const branchSet = new Set(STUDIO_BRANCHES)
+    for (const p of normalizedProducts) branchSet.add(p.org_name)
+    for (const m of normalizedMaterials) branchSet.add(m.org_name)
+    for (const o of normalizedOrders) branchSet.add(o.org_name)
+    const branches = Array.from(branchSet)
+
+    const branchSummaries = branches.map((orgName) => {
+      const bOrders = normalizedOrders.filter(
+        (o) => o.org_name === orgName && o.order_status !== "Cancelled",
+      )
+      const bProds = normalizedProducts.filter((p) => p.org_name === orgName)
+      const bMats = normalizedMaterials.filter((m) => m.org_name === orgName)
+      return {
+        org_name: orgName,
+        revenue: +bOrders.reduce((s, o) => s + o.total, 0).toFixed(2),
+        vat: +bOrders.reduce((s, o) => s + o.vat_amount, 0).toFixed(2),
+        orders: bOrders.length,
+        products: bProds.length,
+        lowStock: bProds.filter((p) => p.stock <= p.reorder_level).length,
+        rawMaterials: bMats.length,
+      }
+    })
+
+    const scopedOrders = filterByOrg
+      ? normalizedOrders.filter((o) => o.org_name === selectedOrg)
+      : normalizedOrders
+    const scopedProducts = filterByOrg
+      ? normalizedProducts.filter((p) => p.org_name === selectedOrg)
+      : normalizedProducts
+    const scopedMaterials = filterByOrg
+      ? normalizedMaterials.filter((m) => m.org_name === selectedOrg)
+      : normalizedMaterials
+
+    const activeSalesOrders = scopedOrders.filter(
+      (o) => o.order_status !== "Cancelled",
+    )
+    const totalSales = +activeSalesOrders
+      .reduce((sum, o) => sum + o.total, 0)
+      .toFixed(2)
+    const totalSubtotal = +activeSalesOrders
+      .reduce((sum, o) => sum + o.subtotal, 0)
+      .toFixed(2)
+    const totalVat = +activeSalesOrders
+      .reduce((sum, o) => sum + o.vat_amount, 0)
+      .toFixed(2)
+
+    const totalOrders = scopedOrders.length
+    const pendingOrders = scopedOrders.filter((o) =>
       ["Pending", "Processing"].includes(o.order_status),
     ).length
-    const pendingVerification = allOrders.filter(
-      (o) => o.payment_status === "Pending Verification",
+    const pendingVerification = scopedOrders.filter(
+      (o) =>
+        o.order_status !== "Cancelled" &&
+        o.payment_status === "Pending Verification",
     ).length
-    const completedOrders = allOrders.filter(
+    const completedOrders = scopedOrders.filter(
       (o) => o.order_status === "Completed",
     ).length
-    const cancelledOrders = allOrders.filter(
+    const cancelledOrders = scopedOrders.filter(
       (o) => o.order_status === "Cancelled",
     ).length
-    const cartSummary = summarizeActiveCarts()
-    const lowStockProducts = (products || [])
-      .filter((p) => Number(p.stock) <= Number(p.reorder_level))
-      .map((p) => normalizeProduct(p, cartSummary))
-    const recentOrders = await attachOrderItems(allOrders.slice(0, 6))
+
+    // Multi-year 2023-2026 fact series
+    const years = ["2023", "2024", "2025", "2026"]
+    const yearlyMap = new Map(
+      years.map((y) => [y, { year: y, revenue: 0, vat: 0, orders: 0 }]),
+    )
+    for (const o of activeSalesOrders) {
+      const y = String(new Date(o.placed_at).getFullYear())
+      if (!yearlyMap.has(y)) {
+        yearlyMap.set(y, { year: y, revenue: 0, vat: 0, orders: 0 })
+      }
+      const bucket = yearlyMap.get(y)
+      bucket.revenue = +(bucket.revenue + o.total).toFixed(2)
+      bucket.vat = +(bucket.vat + o.vat_amount).toFixed(2)
+      bucket.orders += 1
+    }
+    const yearlySales = Array.from(yearlyMap.values()).sort((a, b) =>
+      a.year.localeCompare(b.year),
+    )
+
+    const lowStockProducts = scopedProducts.filter(
+      (p) => p.stock <= p.reorder_level,
+    )
+    const lowStockMaterials = scopedMaterials.filter(
+      (m) => m.stock <= m.reorder,
+    )
+
+    const recentRawIds = scopedOrders.slice(0, 8).map((o) => o.id)
+    const recentRawRows = (rawOrders || []).filter((r) =>
+      recentRawIds.includes(r.id),
+    )
+    const recentOrders = await attachOrderItems(recentRawRows)
+
+    const distinctScopedCustomers = filterByOrg
+      ? new Set(scopedOrders.map((o) => o.user_id)).size
+      : totalCustomers || 0
 
     res.json({
       metrics: {
         totalSales,
+        totalSubtotal,
+        totalVat,
         totalOrders,
         pendingOrders,
         pendingVerification,
         completedOrders,
         cancelledOrders,
-        totalCustomers: totalCustomers || 0,
+        totalCustomers: distinctScopedCustomers,
+        totalProducts: scopedProducts.length,
+        totalRawMaterials: scopedMaterials.length,
+        lowStockCount: lowStockProducts.length,
+        lowRawMaterialsCount: lowStockMaterials.length,
       },
+      branches,
+      branchSummaries,
+      yearlySales,
       lowStockProducts,
+      lowStockMaterials,
       recentOrders,
     })
   } catch (err) {
@@ -1286,7 +2520,7 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (_req, res) => 
   }
 })
 
-// Admin: Customers directory (`customers` table) with real order aggregates
+// Admin: Customers directory (`customers` table) with real order & branch aggregates
 app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => {
   try {
     const splitReady = await isSplitAccountsReady()
@@ -1310,7 +2544,7 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
         customersQuery,
         supabase
           .from("orders")
-          .select("user_id, total, order_status, placed_at"),
+          .select("user_id, total, order_status, placed_at, admin_notes"),
       ])
 
     if (uErr) throw uErr
@@ -1318,16 +2552,20 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
 
     const statsByUser = new Map()
     for (const o of orders || []) {
+      const { meta } = extractCancelAndNotes(o)
+      const org = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
       const s = statsByUser.get(o.user_id) || {
         order_count: 0,
         total_spent: 0,
         last_order_at: null,
+        orgCounts: {},
       }
       s.order_count += 1
       if (o.order_status !== "Cancelled") s.total_spent += Number(o.total)
       if (!s.last_order_at || o.placed_at > s.last_order_at) {
         s.last_order_at = o.placed_at
       }
+      s.orgCounts[org] = (s.orgCounts[org] || 0) + 1
       statsByUser.set(o.user_id, s)
     }
 
@@ -1337,8 +2575,18 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
           order_count: 0,
           total_spent: 0,
           last_order_at: null,
+          orgCounts: {},
         }
-        return { ...u, ...s }
+        const topOrg =
+          Object.entries(s.orgCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ||
+          STUDIO_BRANCHES[0]
+        return {
+          ...u,
+          order_count: s.order_count,
+          total_spent: +s.total_spent.toFixed(2),
+          last_order_at: s.last_order_at,
+          primary_org: topOrg,
+        }
       })
       .sort((a, b) => b.total_spent - a.total_spent || b.id - a.id)
 
@@ -1371,37 +2619,46 @@ app.get("/api/admin/users", requireAuth, requireAdmin, async (_req, res) => {
   }
 })
 
-// Admin: Invite / create Staff member (`staff` table)
-app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const { name, email, password = "minilikha" } = req.body || {}
-    if (!name?.trim() || !email?.trim()) {
-      return res.status(400).json({ error: "Name and email are required." })
+// Owner Admin ONLY: Invite / create Staff member (`staff` table)
+app.post(
+  "/api/admin/users",
+  requireAuth,
+  requireOwnerAdmin,
+  async (req, res) => {
+    try {
+      const { name, email, password = "staff123" } = req.body || {}
+      if (!name?.trim() || !email?.trim()) {
+        return res.status(400).json({ error: "Name and email are required." })
+      }
+      const normalizedEmail = email.trim().toLowerCase()
+      const { user: existing } = await findAccountByEmail(normalizedEmail)
+      if (existing) {
+        return res.status(409).json({ error: "Email already exists." })
+      }
+
+      const targetTable = (await isSplitAccountsReady()) ? "staff" : "users"
+      const { data: created, error } = await supabase
+        .from(targetTable)
+        .insert({
+          name: name.trim(),
+          email: normalizedEmail,
+          password_hash: hashPassword(password),
+          role: "staff",
+          avatar: "/assets/settings-avatar.jpg",
+          status: "Active",
+        })
+        .select("id, name, email, role, status, avatar, created_at")
+        .single()
+
+      if (error) throw error
+      res.status(201).json({ user: created })
+    } catch (err) {
+      res
+        .status(500)
+        .json({ error: err.message || "Failed to create staff member." })
     }
-    const normalizedEmail = email.trim().toLowerCase()
-    const { user: existing } = await findAccountByEmail(normalizedEmail)
-    if (existing) return res.status(409).json({ error: "Email already exists." })
-
-    const targetTable = (await isSplitAccountsReady()) ? "staff" : "users"
-    const { data: created, error } = await supabase
-      .from(targetTable)
-      .insert({
-        name: name.trim(),
-        email: normalizedEmail,
-        password_hash: hashPassword(password),
-        role: "staff",
-        avatar: "/assets/settings-avatar.jpg",
-        status: "Active",
-      })
-      .select("id, name, email, role, status, avatar, created_at")
-      .single()
-
-    if (error) throw error
-    res.status(201).json({ user: created })
-  } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to create staff member." })
-  }
-})
+  },
+)
 
 async function backfillMissingTrackingNumbers() {
   try {
@@ -1409,7 +2666,10 @@ async function backfillMissingTrackingNumbers() {
       .from("orders")
       .select("id, shipping_method, tracking_number, order_status")
     for (const o of orders || []) {
-      if (!String(o.tracking_number || "").trim() && o.order_status !== "Cancelled") {
+      if (
+        !String(o.tracking_number || "").trim() &&
+        o.order_status !== "Cancelled"
+      ) {
         await supabase
           .from("orders")
           .update({ tracking_number: generateTrackingNumber(o.shipping_method) })
@@ -1427,7 +2687,6 @@ backfillMissingTrackingNumbers()
 const distDir = path.resolve(import.meta.dirname, "../dist")
 const distIndex = path.join(distDir, "index.html")
 if (fs.existsSync(distIndex)) {
-  // If host (e.g. Render) cloned Git LFS pointers (< 300 bytes) instead of binary images, redirect to Supabase bucket
   app.use("/assets", (req, res, next) => {
     if (!/\.(png|jpe?g|webp|gif)$/i.test(req.path)) return next()
     const candidate = path.join(distDir, "assets", req.path)
@@ -1455,5 +2714,7 @@ if (fs.existsSync(distIndex)) {
 }
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`MiniLikha API server (Supabase) listening on http://localhost:${PORT}`)
+  console.log(
+    `MiniLikha API server (Supabase) listening on http://localhost:${PORT}`,
+  )
 })

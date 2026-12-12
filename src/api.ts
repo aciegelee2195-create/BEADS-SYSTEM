@@ -7,7 +7,9 @@ import type {
   PaymentMethod,
   PaymentStatus,
   Product,
+  RawMaterial,
   ShippingMethod,
+  Supplier,
   User,
 } from "./types"
 
@@ -125,6 +127,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  resetPassword: (payload: {
+    email: string
+    verification: string
+    newPassword: string
+    scope?: "customer" | "admin"
+  }) =>
+    request<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   me: () => request<{ user: User }>("/api/auth/me"),
 
   updateProfile: (
@@ -188,9 +201,74 @@ export const api = {
       { method: "DELETE" },
     ),
 
+  craftProductBatch: (
+    id: number,
+    payload: {
+      quantity: number
+      materialId?: string
+      materialUnitsUsed?: number
+    },
+  ) =>
+    request<{
+      product: Product
+      material?: RawMaterial | null
+      message: string
+    }>(`/api/products/${id}/craft`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Raw Materials & Inventory linkage
+  getMaterials: () => request<{ materials: RawMaterial[] }>("/api/materials"),
+
+  createMaterial: (payload: Partial<RawMaterial>) =>
+    request<{ material: RawMaterial }>("/api/materials", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateMaterial: (id: string, payload: Partial<RawMaterial>) =>
+    request<{ material: RawMaterial }>(`/api/materials/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteMaterial: (id: string) =>
+    request<{ deleted: boolean }>(`/api/materials/${id}`, {
+      method: "DELETE",
+    }),
+
+  // Suppliers management
+  getSuppliers: () => request<{ suppliers: Supplier[] }>("/api/suppliers"),
+
+  createSupplier: (payload: Partial<Supplier>) =>
+    request<{ supplier: Supplier }>("/api/suppliers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateSupplier: (id: string, payload: Partial<Supplier>) =>
+    request<{ supplier: Supplier }>(`/api/suppliers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSupplier: (id: string) =>
+    request<{ deleted: boolean }>(`/api/suppliers/${id}`, {
+      method: "DELETE",
+    }),
+
   placeOrder: (payload: {
     sessionId?: string
-    items: { productId: number; quantity: number }[]
+    org_name?: string
+    items: {
+      productId: number
+      quantity: number
+      material_choice?: string
+      size_choice?: string
+      color_note?: string
+      price_delta?: number
+    }[]
     customer_name: string
     customer_phone: string
     shipping_method: ShippingMethod
@@ -238,8 +316,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getAdminDashboard: () =>
-    request<DashboardData>("/api/admin/dashboard"),
+  getAdminDashboard: (org?: string) =>
+    request<DashboardData>(
+      `/api/admin/dashboard${org && org !== "All" ? `?org=${encodeURIComponent(org)}` : ""}`,
+    ),
 
   getAdminCustomers: () =>
     request<{ customers: CustomerSummary[] }>("/api/admin/customers"),
