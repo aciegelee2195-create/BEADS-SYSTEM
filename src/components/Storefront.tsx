@@ -1202,7 +1202,7 @@ export function Storefront({
             onClick={() => setCustomizingProduct(null)}
           />
           <section
-            className="checkout-dialog max-w-lg"
+            className="checkout-dialog checkout-dialog--wide"
             role="dialog"
             aria-modal="true"
             aria-labelledby="customize-modal-title"
@@ -1265,7 +1265,7 @@ export function Storefront({
                   {CUSTOM_MATERIAL_OPTIONS.map((opt) => (
                     <label
                       key={opt.name}
-                      className={`cursor-pointer rounded-xl border p-2.5 text-xs transition ${
+                      className={`cursor-pointer rounded-xl border px-2.5 py-2 text-xs transition ${
                         selectedMaterial === opt.name
                           ? "border-[#ec4899] bg-[#fde7f3]/80 font-bold text-[#4a1936]"
                           : "border-[#f5bfd8] bg-white/75 text-[#6b274e]"
@@ -1277,12 +1277,14 @@ export function Storefront({
                         checked={selectedMaterial === opt.name}
                         onChange={() => setSelectedMaterial(opt.name)}
                       />
-                      <span>
-                        <strong className="block text-xs">{opt.name}</strong>
-                        <small className="block text-[10px] font-normal text-[#7c385e]">
+                      <span className="min-w-0">
+                        <strong className="block text-xs leading-tight">
+                          {opt.name}
+                        </strong>
+                        <small className="block text-[10px] font-normal leading-tight text-[#7c385e]">
                           {opt.subtitle}
                         </small>
-                        <small className="text-[11px] font-semibold text-[#be185d]">
+                        <small className="text-[10.5px] font-semibold text-[#be185d]">
                           {opt.priceDelta > 0
                             ? `+₱${opt.priceDelta.toFixed(2)} material upgrade`
                             : "Included in base price"}
@@ -2598,7 +2600,7 @@ export function Storefront({
             onClick={() => setAuthModalOpen(false)}
           />
           <section
-            className="checkout-dialog max-w-lg"
+            className="checkout-dialog"
             role="dialog"
             aria-modal="true"
             aria-label="Customer sign in or create account"
@@ -2865,7 +2867,7 @@ export function Storefront({
             onClick={() => setProfileOpen(false)}
           />
           <section
-            className="checkout-dialog max-w-lg"
+            className="checkout-dialog"
             role="dialog"
             aria-modal="true"
             aria-label="Edit profile and shipping address"
