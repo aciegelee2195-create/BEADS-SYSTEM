@@ -716,7 +716,7 @@ export function Storefront({
       }))
       await Promise.all([refreshMyOrders(), refreshProducts()])
       showToast(
-        `Order placed! Tracking #: ${order.tracking_number} · 12% VAT receipt ready.`,
+        `Order placed! Tracking #: ${order.tracking_number} · Receipt ready.`,
       )
     } catch (err) {
       setCheckoutError(
@@ -1106,10 +1106,7 @@ export function Storefront({
                           </p>
                         </div>
                         <div className="text-right">
-                          <strong>₱{product.price.toFixed(2)}</strong>
-                          <span className="block text-[10px] font-semibold text-[#9d5b7f]">
-                            + 12% VAT
-                          </span>
+                          <strong>₱{(product.price * (1 + VAT_RATE)).toFixed(2)}</strong>
                         </div>
                       </div>
                     </article>
@@ -1154,8 +1151,8 @@ export function Storefront({
             <span>Plastic &amp; Acrylic, Glass, Wood, Coconut Shell, Seeds, Bamboo &amp; Pearls</span>
           </article>
           <article>
-            <strong>Official 12% VAT receipts</strong>
-            <span>Transparent tax breakdown on every studio order</span>
+            <strong>Order receipts</strong>
+            <span>View your receipt and order history anytime</span>
           </article>
           <article>
             <strong>Secure checkout</strong>
@@ -1199,19 +1196,11 @@ export function Storefront({
               </p>
             </details>
             <details>
-              <summary>Is 12% VAT included on official receipts?</summary>
-              <p>
-                Yes! Every checkout review and printable MiniLikha Official
-                Receipt displays your VAT-exclusive Subtotal, 12% VAT amount,
-                Shipping fee, and Grand Total.
-              </p>
-            </details>
-            <details>
               <summary>Where can I track my order or view receipts?</summary>
               <p>
                 Open “My Orders” in the top menu or inside your Account drawer
                 to view your automatic courier tracking number, order status,
-                and printable official VAT receipts.
+                and printable order receipts.
               </p>
             </details>
           </div>
@@ -1328,7 +1317,7 @@ export function Storefront({
                         </small>
                         <small className="text-[10.5px] font-semibold text-[#be185d]">
                           {opt.priceDelta > 0
-                            ? `+₱${opt.priceDelta.toFixed(2)} material upgrade`
+                            ? `+₱${(opt.priceDelta * (1 + VAT_RATE)).toFixed(2)} material upgrade`
                             : "Included in base price"}
                         </small>
                       </span>
@@ -1413,18 +1402,17 @@ export function Storefront({
                   <span>
                     Unit Price: ₱
                     {(
-                      customizingProduct.price + activeMaterialOption.priceDelta
+                      (customizingProduct.price + activeMaterialOption.priceDelta) * (1 + VAT_RATE)
                     ).toFixed(2)}{" "}
                     × {customQty}
                   </span>
-                  <small>12% VAT computed in bag &amp; checkout</small>
                 </div>
                 <strong>
                   ₱
                   {(
                     (customizingProduct.price +
                       activeMaterialOption.priceDelta) *
-                    customQty
+                    customQty * (1 + VAT_RATE)
                   ).toFixed(2)}
                 </strong>
               </div>
@@ -1506,7 +1494,7 @@ export function Storefront({
                             {line.sizeChoice} · {line.colorNote}
                           </p>
                           <p>
-                            ₱{line.unitPrice.toFixed(2)} ·{" "}
+                            ₱{(line.unitPrice * (1 + VAT_RATE)).toFixed(2)} ·{" "}
                             <span className="font-semibold text-[#be185d]">
                               {remainingAfterBag} left after bag
                             </span>
@@ -1530,19 +1518,15 @@ export function Storefront({
                             </button>
                           </div>
                         </div>
-                        <strong>₱{line.lineTotal.toFixed(2)}</strong>
+                        <strong>₱{(line.lineTotal * (1 + VAT_RATE)).toFixed(2)}</strong>
                       </div>
                     )
                   })}
                 </div>
                 <div className="cart-summary">
                   <div>
-                    <span>Subtotal (VAT-excl.)</span>
-                    <strong>₱{subtotal.toFixed(2)}</strong>
-                  </div>
-                  <div className="mt-1 text-xs text-[#7c385e]">
-                    <span>12% VAT</span>
-                    <strong>₱{vatAmount.toFixed(2)}</strong>
+                    <span>Items</span>
+                    <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
                   </div>
                   <div className="mt-1 border-t border-[#f8cce0] pt-2">
                     <span>Total (excl. shipping)</span>
@@ -1627,7 +1611,7 @@ export function Storefront({
               <p>
                 {user
                   ? user.email
-                  : "Sign in to save your order history & official VAT receipts"}
+                  : "Sign in to save your order history & order receipts"}
               </p>
               <div className="account-summary">
                 <span>Items in bag</span>
@@ -1850,12 +1834,12 @@ export function Storefront({
                                   </p>
                                 )}
                                 <p className="text-xs text-[#9d5b7f]">
-                                  ₱{item.unit_price.toFixed(2)} × {item.quantity}
+                                  ₱{(item.unit_price * (1 + (order.subtotal ? order.vat_amount / order.subtotal : 0))).toFixed(2)} × {item.quantity}
                                 </p>
                               </div>
                             </div>
                             <strong className="text-[#4a1936]">
-                              ₱{item.line_total.toFixed(2)}
+                              ₱{(item.line_total * (1 + (order.subtotal ? order.vat_amount / order.subtotal : 0))).toFixed(2)}
                             </strong>
                           </div>
                         ))}
@@ -1894,10 +1878,6 @@ export function Storefront({
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
                         <div className="text-xs text-[#7c385e]">
-                          <span>
-                            Subtotal ₱{order.subtotal.toFixed(2)} + 12% VAT ₱
-                            {order.vat_amount.toFixed(2)} ·{" "}
-                          </span>
                           <strong className="text-sm text-[#4a1936]">
                             Total: ₱{order.total.toFixed(2)}
                           </strong>
@@ -1920,7 +1900,7 @@ export function Storefront({
                             }}
                             className="rounded-lg border border-[#ec4899] px-3.5 py-1.5 text-xs font-bold text-[#ec4899] hover:bg-[#fde7f3]"
                           >
-                            View Official VAT Receipt
+                            View Receipt
                           </button>
                         </div>
                       </div>
@@ -2284,8 +2264,7 @@ export function Storefront({
                 <div className="checkout-total">
                   <div>
                     <span>
-                      Subtotal ₱{subtotal.toFixed(2)} + 12% VAT ₱
-                      {vatAmount.toFixed(2)}
+                      Items ₱{(subtotal + vatAmount).toFixed(2)}
                     </span>
                     <small>
                       Shipping{" "}
@@ -2321,7 +2300,7 @@ export function Storefront({
                           {line.colorNote}
                         </small>
                       </span>
-                      <strong>₱{line.lineTotal.toFixed(2)}</strong>
+                      <strong>₱{(line.lineTotal * (1 + VAT_RATE)).toFixed(2)}</strong>
                     </div>
                   ))}
                 </div>
@@ -2367,12 +2346,8 @@ export function Storefront({
                 )}
                 <div className="rounded-xl border border-[#f5bfd8] bg-[#fff5fa] p-3.5 text-xs space-y-1">
                   <div className="flex justify-between text-[#7c385e]">
-                    <span>VATable Subtotal</span>
-                    <strong>₱{subtotal.toFixed(2)}</strong>
-                  </div>
-                  <div className="flex justify-between text-[#be185d]">
-                    <span>12% Value-Added Tax (VAT)</span>
-                    <strong>₱{vatAmount.toFixed(2)}</strong>
+                    <span>Items</span>
+                    <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
                   </div>
                   <div className="flex justify-between text-[#7c385e]">
                     <span>Shipping ({checkoutDetails.shipping})</span>
@@ -2445,13 +2420,13 @@ export function Storefront({
                 type="button"
                 onClick={() => window.print()}
               >
-                Print VAT receipt
+                Print receipt
               </button>
             </div>
             <div className="receipt-paper">
               <Brand compact />
               <p className="receipt-kicker">
-                Official VAT Order Receipt
+                Order Receipt
               </p>
               <h2 id="receipt-title">Thank you for your order</h2>
               <div className="receipt-meta">
@@ -2510,18 +2485,14 @@ export function Storefront({
                         )}
                       </span>
                     </span>
-                    <strong>₱{item.line_total.toFixed(2)}</strong>
+                    <strong>₱{(item.line_total * (1 + (receipt.subtotal ? receipt.vat_amount / receipt.subtotal : 0))).toFixed(2)}</strong>
                   </div>
                 ))}
               </div>
               <div className="receipt-summary">
                 <div>
-                  <span>VATable Subtotal</span>
-                  <strong>₱{receipt.subtotal.toFixed(2)}</strong>
-                </div>
-                <div>
-                  <span>VAT ({receipt.vat_rate || 12}%)</span>
-                  <strong>₱{receipt.vat_amount.toFixed(2)}</strong>
+                  <span>Items</span>
+                  <strong>₱{(receipt.total - receipt.shipping_fee).toFixed(2)}</strong>
                 </div>
                 <div>
                   <span>Shipping · {receipt.shipping_method}</span>
@@ -2532,7 +2503,7 @@ export function Storefront({
                   </strong>
                 </div>
                 <div className="receipt-total">
-                  <span>Total (VAT Inclusive)</span>
+                  <span>Total</span>
                   <strong>₱{receipt.total.toFixed(2)}</strong>
                 </div>
               </div>
@@ -2560,7 +2531,7 @@ export function Storefront({
                 </div>
               </div>
               <p className="receipt-footer">
-                Saved to your MiniLikha account · Official 12% VAT studio record.
+                Saved to your MiniLikha account.
               </p>
             </div>
           </section>
