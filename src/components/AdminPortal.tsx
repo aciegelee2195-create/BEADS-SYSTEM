@@ -901,7 +901,7 @@ export function AdminPortal({
   const transactionHistory = useMemo(() => {
     type TxEntry = {
       id: string
-      badge: "SOLD" | "VERIFIED / PAID" | "COMPLETED" | "RESTORED"
+      badge: "SOLD" | "VERIFIED / PAID" | "COMPLETED" | "CANCELLED"
       filterGroup: "sold" | "completed" | "cancelled"
       title: string
       detail: string
@@ -932,7 +932,7 @@ export function AdminPortal({
       if (o.order_status === "Cancelled") {
         entries.push({
           id: `tx-cancel-${o.id}`,
-          badge: "RESTORED",
+          badge: "CANCELLED",
           filterGroup: "cancelled",
           title: `Order ${o.order_number} cancelled by ${o.customer_name} — stock restored${o.cancel_reason ? ` (${o.cancel_reason})` : ""}`,
           detail: `${itemsText} returned to studio inventory`,
@@ -2817,7 +2817,7 @@ export function AdminPortal({
                                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                                   tx.badge === "SOLD"
                                     ? "bg-[#fde7f3] text-[#be185d]"
-                                    : tx.badge === "RESTORED"
+                                    : tx.badge === "CANCELLED"
                                       ? "bg-rose-100 text-rose-700"
                                       : "bg-emerald-100 text-emerald-700"
                                 }`}
