@@ -415,6 +415,7 @@ function AdminLoginScreen({
   const [mode, setMode] = useState<"login" | "reset">("login")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [verification, setVerification] = useState("")
   const [newResetPassword, setNewResetPassword] = useState("")
   const [confirmResetPassword, setConfirmResetPassword] = useState("")
@@ -526,13 +527,14 @@ function AdminLoginScreen({
           </label>
 
           {mode === "login" ? (
-            <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
+            <div className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
               <span className="flex items-center justify-between">
-                <span>Password</span>
+                <label htmlFor="admin-password">Password</label>
                 <button
                   type="button"
                   onClick={() => {
                     setMode("reset")
+                    setShowPassword(false)
                     setError("")
                     setSuccessMsg("")
                   }}
@@ -541,15 +543,34 @@ function AdminLoginScreen({
                   Forgot password?
                 </button>
               </span>
+              <div className="relative">
               <input
-                type="password"
+                id="admin-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="h-12 rounded-xl border border-[#f5bfd8] bg-white/70 px-3.5 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
+                className="h-12 w-full rounded-xl border border-[#f5bfd8] bg-white/70 pl-3.5 pr-12 text-sm text-[#4a1936] backdrop-blur-sm outline-none transition focus:border-[#ec4899] focus:bg-white/95 focus:ring-4 focus:ring-[#ec4899]/18"
                 required
               />
-            </label>
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                aria-controls="admin-password"
+                title={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-[#9d5b7f] transition hover:text-[#be185d] focus-visible:outline-2 focus-visible:outline-[#be185d]"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {showPassword && <path d="m3 3 18 18" />}
+                </svg>
+              </button>
+              </div>
+            </div>
           ) : (
             <>
               <label className="flex flex-col gap-1.5 text-xs font-bold text-[#6b274e]">
