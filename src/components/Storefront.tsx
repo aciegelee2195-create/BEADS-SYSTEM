@@ -1683,7 +1683,7 @@ export function Storefront({
             onClick={() => setOrdersOpen(false)}
           />
           <section
-            className="fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[88dvh] max-w-3xl -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/85 p-4 shadow-2xl backdrop-blur-xl sm:inset-x-4 sm:p-6"
+            className="fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[88dvh] w-[min(calc(100vw-24px),48rem)] -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/85 bg-white/90 p-4 shadow-2xl backdrop-blur-xl sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="my-orders-title"

@@ -25,14 +25,19 @@
 
 html {
   scroll-behavior: smooth;
+  font-size: clamp(13.5px, 0.25vw + 12px, 16px);
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
+  width: 100%;
+  max-width: 100%;
   min-width: 320px;
   min-height: 100dvh;
   overflow-x: clip;
   color: var(--ink);
-  font-size: clamp(14px, 1vw + 10px, 16px);
+  font-size: 1rem;
   line-height: 1.5;
   background:
     radial-gradient(circle at 12% 16%, rgba(244, 114, 182, 0.30), transparent 34rem),
@@ -252,11 +257,12 @@ button {
 }
 
 .site-header {
+  --header-h: clamp(58px, 6.5dvh, 74px);
   position: sticky;
   z-index: 20;
   top: 0;
-  height: clamp(64px, 7.5vw, 78px);
-  padding: 0 clamp(14px, 4vw, 64px);
+  height: var(--header-h);
+  padding: 0 clamp(14px, 3.2vw, 52px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -342,9 +348,9 @@ button {
 
 .search-panel {
   position: absolute;
-  inset: 77px 0 auto;
-  height: 68px;
-  padding: 0 max(24px, calc((100vw - 800px) / 2));
+  inset: calc(var(--header-h, 66px) - 1px) 0 auto;
+  height: clamp(56px, 7dvh, 66px);
+  padding: 0 max(20px, calc((100vw - 800px) / 2));
   display: flex;
   align-items: center;
   gap: 12px;
@@ -371,13 +377,19 @@ button {
 }
 
 /* Store body */
+.store-page {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 .hero {
   position: relative;
-  min-height: clamp(460px, 68vh, 640px);
-  padding: clamp(32px, 5vw, 58px) clamp(16px, 5vw, 56px);
+  min-height: clamp(360px, 60dvh, 560px);
+  padding: clamp(24px, 4dvh, 48px) clamp(16px, 4.2vw, 56px);
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(28px, 5vw, 96px);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(22px, 3.8vw, 68px);
   align-items: center;
   overflow: hidden;
   background:
@@ -434,29 +446,29 @@ button {
 .hero h1 {
   margin: 0;
   color: #4a1936;
-  font-size: clamp(2.4rem, 6.4vw, 5.9rem);
-  line-height: 0.94;
+  font-size: clamp(2.1rem, 4.8vw, 4.7rem);
+  line-height: 0.96;
 }
 
 .hero-text {
   max-width: 500px;
-  margin: clamp(16px, 2.8vw, 28px) 0;
+  margin: clamp(14px, 2.2dvh, 24px) 0;
   color: #7c385e;
-  font-size: clamp(0.95rem, 1.3vw + 0.45rem, 1.125rem);
-  line-height: 1.65;
+  font-size: clamp(0.92rem, 1vw + 0.45rem, 1.08rem);
+  line-height: 1.6;
 }
 
 .hero-button {
-  min-height: clamp(46px, 5vw, 54px);
-  padding: 0 clamp(18px, 3vw, 24px);
-  font-size: clamp(13px, 1.2vw, 15px);
+  min-height: clamp(42px, 4.6vw, 50px);
+  padding: 0 clamp(16px, 2.5vw, 22px);
+  font-size: clamp(12.5px, 1.05vw, 14.5px);
   text-decoration: none;
 }
 
 .hero-image {
   position: relative;
-  width: min(100%, 700px);
-  height: clamp(260px, 40vw, 520px);
+  width: min(100%, 660px);
+  height: clamp(220px, 45dvh, 440px);
   border-radius: 48% 48% 16px 16px;
 }
 
@@ -480,10 +492,10 @@ button {
 
 .hero-sticker {
   position: absolute;
-  right: -25px;
-  bottom: 54px;
-  width: 118px;
-  height: 118px;
+  right: clamp(4px, 1vw, 14px);
+  bottom: clamp(18px, 4dvh, 42px);
+  width: clamp(86px, 8vw, 112px);
+  height: clamp(86px, 8vw, 112px);
   display: grid;
   place-content: center;
   border: 2px solid rgba(255, 255, 255, 0.92);
@@ -521,9 +533,10 @@ button {
 }
 
 .shop-section {
-  max-width: 1360px;
+  width: 100%;
+  max-width: min(1400px, 96vw);
   margin: 0 auto;
-  padding: clamp(48px, 7vw, 100px) clamp(16px, 4vw, 48px) clamp(56px, 8vw, 110px);
+  padding: clamp(36px, 5.2vw, 76px) clamp(14px, 3vw, 36px) clamp(44px, 6vw, 84px);
 }
 
 .section-heading {
@@ -536,8 +549,8 @@ button {
 .section-heading h2 {
   margin: 0;
   color: #4a1936;
-  font-size: clamp(1.85rem, 4.4vw, 3.85rem);
-  line-height: 1.06;
+  font-size: clamp(1.7rem, 3.6vw, 3.25rem);
+  line-height: 1.08;
 }
 
 .section-heading>p {
@@ -547,9 +560,9 @@ button {
 }
 
 .category-tabs {
-  margin: 45px 0 34px;
+  margin: clamp(22px, 3.2vw, 36px) 0 clamp(18px, 2.6vw, 28px);
   display: flex;
-  gap: 10px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -578,8 +591,8 @@ button {
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(22px, 3vw, 38px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: clamp(16px, 2.2vw, 28px);
 }
 
 .product-card {
@@ -1129,12 +1142,12 @@ footer small {
   z-index: 41;
   top: 50%;
   left: 50%;
-  width: min(calc(100% - 32px), 520px);
-  max-height: calc(100dvh - 32px);
+  width: min(calc(100vw - 24px), 520px);
+  max-height: min(92dvh, calc(100dvh - 24px));
   overflow-y: auto;
   border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 24px;
-  background: linear-gradient(155deg, rgba(255, 252, 254, 0.90), rgba(253, 232, 243, 0.84));
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(255, 252, 254, 0.92), rgba(253, 232, 243, 0.88));
   backdrop-filter: blur(26px) saturate(165%);
   box-shadow: 0 28px 72px rgba(131, 24, 67, 0.24);
   transform: translate(-50%, -50%);
@@ -1324,12 +1337,12 @@ footer small {
   z-index: 61;
   top: 50%;
   left: 50%;
-  width: min(calc(100% - 32px), 620px);
-  max-height: calc(100dvh - 32px);
+  width: min(calc(100vw - 24px), 620px);
+  max-height: min(92dvh, calc(100dvh - 24px));
   overflow-y: auto;
   border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 24px;
-  background: linear-gradient(155deg, rgba(255, 245, 250, 0.90), rgba(253, 228, 241, 0.85));
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(255, 245, 250, 0.92), rgba(253, 228, 241, 0.88));
   backdrop-filter: blur(26px);
   box-shadow: 0 28px 72px rgba(131, 24, 67, 0.24);
   transform: translate(-50%, -50%);
@@ -1491,7 +1504,7 @@ footer small {
 
   .nav {
     position: absolute;
-    top: calc(clamp(64px, 7.5vw, 78px) - 1px);
+    top: calc(var(--header-h, 64px) - 1px);
     right: 0;
     left: 0;
     padding: 20px 24px;
@@ -1536,10 +1549,6 @@ footer small {
 
   .hero-squiggle {
     display: none;
-  }
-
-  .product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .store-benefits {
@@ -1887,13 +1896,29 @@ footer small {
   --pink-400: #f472b6;
   --pink-500: #ec4899;
   --pink-700: #be185d;
+  --admin-sidebar-w: clamp(202px, 16.5vw, 242px);
+  width: 100%;
+  max-width: 100%;
   min-height: 100dvh;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 18% 12%, rgba(244, 114, 182, 0.30), transparent 30rem),
     radial-gradient(circle at 86% 8%, rgba(251, 113, 133, 0.25), transparent 28rem),
     radial-gradient(circle at 80% 88%, rgba(249, 168, 212, 0.35), transparent 32rem),
     linear-gradient(145deg, #fff6fa 0%, #fde7f3 55%, #fce1ef 100%);
   color: #4a1936;
+}
+
+@media (min-width: 1024px) {
+  .admin-portal .admin-sidebar-shell {
+    width: var(--admin-sidebar-w);
+  }
+
+  .admin-portal .admin-main-shell {
+    width: 100%;
+    min-width: 0;
+    padding-left: var(--admin-sidebar-w);
+  }
 }
 
 .admin-portal .panel {
@@ -1950,23 +1975,34 @@ footer small {
   filter: brightness(0) invert(1);
 }
 
+.admin-portal table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
 .admin-portal .table-cell {
-  padding: 13px 16px;
+  padding: clamp(8px, 0.72vw, 12px) clamp(8px, 0.82vw, 13px);
   vertical-align: middle;
+  font-size: clamp(11px, 0.76vw, 12.5px);
+  line-height: 1.35;
   white-space: normal;
   overflow-wrap: break-word;
 }
 
 .admin-portal .product-cell {
-  padding: 10px 14px;
+  padding: clamp(8px, 0.68vw, 11px) clamp(8px, 0.78vw, 12px);
   vertical-align: middle;
+  font-size: clamp(11px, 0.76vw, 12.5px);
+  line-height: 1.35;
   white-space: normal;
   overflow-wrap: break-word;
 }
 
 .admin-portal thead .table-cell,
 .admin-portal thead .product-cell {
-  white-space: nowrap;
+  font-size: clamp(10.5px, 0.7vw, 11.5px);
+  line-height: 1.2;
+  white-space: normal;
 }
 
 .admin-portal .product-status {

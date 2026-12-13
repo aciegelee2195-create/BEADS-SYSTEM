@@ -1436,7 +1436,7 @@ export function AdminPortal({
         />
       )}
       <aside
-        className={`brand-sidebar fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[84vw] flex-col justify-between overflow-y-auto p-4 text-white transition-transform duration-200 sm:p-5 lg:w-[248px] lg:translate-x-0 ${
+        className={`brand-sidebar admin-sidebar-shell fixed inset-y-0 left-0 z-40 flex w-[256px] max-w-[84vw] flex-col justify-between overflow-y-auto p-3.5 text-white transition-transform duration-200 sm:p-4 lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -1490,8 +1490,8 @@ export function AdminPortal({
       </aside>
 
       {/* Main Content */}
-      <div className="min-h-dvh lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-white/80 bg-white/60 px-4 shadow-[0_6px_24px_rgba(219,39,119,0.07)] backdrop-blur-2xl sm:px-7 lg:px-9">
+      <div className="admin-main-shell min-h-dvh w-full min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/80 bg-white/60 px-3 shadow-[0_6px_24px_rgba(219,39,119,0.07)] backdrop-blur-2xl sm:h-15 sm:px-5 xl:px-7">
           <div className="flex items-center gap-2.5">
             <button
               aria-label="Open navigation"
@@ -1553,7 +1553,7 @@ export function AdminPortal({
           </div>
         </header>
 
-        <main className="p-4 sm:p-7 lg:p-9">
+        <main className="w-full min-w-0 p-3 sm:p-5 xl:p-7">
           {/* ================================================================
               1. DASHBOARD & ANALYTICS (Primary Landing View)
               ================================================================ */}
@@ -1898,15 +1898,15 @@ export function AdminPortal({
                               {new Date(order.placed_at).toLocaleDateString()}
                             </div>
                           </td>
-                          <td className="table-cell min-w-[220px] max-w-xs">
-                            <div className="flex items-center gap-2.5">
+                          <td className="table-cell max-w-[240px]">
+                            <div className="flex items-center gap-2">
                               {order.items[0] && (
                                 <img
                                   src={resolveProductImage(
                                     order.items[0].product_image,
                                   )}
                                   alt={order.items[0].product_name}
-                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  className="size-9 shrink-0 rounded-lg object-cover"
                                   onError={(e) => {
                                     if (
                                       e.currentTarget.src !==
@@ -1918,7 +1918,7 @@ export function AdminPortal({
                                 />
                               )}
                               <div className="min-w-0">
-                                <div className="truncate font-semibold text-[#4a1936]">
+                                <div className="line-clamp-2 font-semibold text-[#4a1936]">
                                   {order.items
                                     .map(
                                       (i) => `${i.quantity}× ${i.product_name}`,
@@ -1926,7 +1926,7 @@ export function AdminPortal({
                                     .join(", ")}
                                 </div>
                                 {order.items[0]?.material_choice && (
-                                  <div className="truncate text-[10px] text-[#be185d]">
+                                  <div className="line-clamp-1 text-[10px] text-[#be185d]">
                                     Material: {order.items[0].material_choice}
                                   </div>
                                 )}
@@ -2417,7 +2417,7 @@ export function AdminPortal({
                     <tbody className="divide-y divide-[#fdf0f7]">
                       {slicePage(filteredSuppliers, suppliersPage).map((s) => (
                         <tr key={s.id} className="hover:bg-[#fff8fc]">
-                          <td className="table-cell min-w-[200px] max-w-[250px]">
+                          <td className="table-cell max-w-[210px]">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[10px] font-bold text-[#be185d]">
                                 {s.code}
@@ -2433,7 +2433,7 @@ export function AdminPortal({
                               {s.address || "—"}
                             </div>
                           </td>
-                          <td className="table-cell min-w-[190px] max-w-[250px]">
+                          <td className="table-cell max-w-[200px]">
                             <div className="font-semibold text-[#4a1936]">
                               {s.contact_person || "—"}
                             </div>
@@ -2451,7 +2451,7 @@ export function AdminPortal({
                               </a>
                             )}
                           </td>
-                          <td className="table-cell min-w-[220px] max-w-[280px]">
+                          <td className="table-cell max-w-[220px]">
                             <div className="font-medium leading-snug text-[#4a1936]">
                               {s.material_focus || s.materials_supplied || "—"}
                             </div>
@@ -2460,7 +2460,7 @@ export function AdminPortal({
                               material(s)
                             </div>
                           </td>
-                          <td className="table-cell min-w-[170px] max-w-[230px] leading-snug text-[#6b274e]">
+                          <td className="table-cell max-w-[180px] leading-snug text-[#6b274e]">
                             {s.payment_terms || "—"}
                           </td>
                           <td className="table-cell whitespace-nowrap font-semibold text-[#6b274e]">
@@ -2477,12 +2477,12 @@ export function AdminPortal({
                               {s.status}
                             </span>
                           </td>
-                          <td className="table-cell whitespace-nowrap">
-                            <div className="flex flex-wrap gap-1.5">
+                          <td className="table-cell">
+                            <div className="flex flex-wrap gap-1">
                               <button
                                 type="button"
                                 onClick={() => setSelectedSupplier(s)}
-                                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#4a1936] ring-1 ring-[#f5bfd8] hover:bg-[#fff5fa]"
+                                className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-[#4a1936] ring-1 ring-[#f5bfd8] hover:bg-[#fff5fa]"
                               >
                                 View Info
                               </button>
@@ -2492,7 +2492,7 @@ export function AdminPortal({
                                   setEditingSupplier(s)
                                   setSupplierModalOpen(true)
                                 }}
-                                className="rounded-lg bg-[#fde7f3] px-2.5 py-1 text-[11px] font-bold text-[#be185d]"
+                                className="rounded-lg bg-[#fde7f3] px-2 py-1 text-[11px] font-bold text-[#be185d]"
                               >
                                 Edit
                               </button>
@@ -2598,15 +2598,15 @@ export function AdminPortal({
                               {order.customer_email}
                             </div>
                           </td>
-                          <td className="table-cell min-w-[220px] max-w-[260px]">
-                            <div className="flex items-center gap-2.5">
+                          <td className="table-cell max-w-[220px]">
+                            <div className="flex items-center gap-2">
                               {order.items[0] && (
                                 <img
                                   src={resolveProductImage(
                                     order.items[0].product_image,
                                   )}
                                   alt={order.items[0].product_name}
-                                  className="size-10 shrink-0 rounded-lg object-cover"
+                                  className="size-9 shrink-0 rounded-lg object-cover"
                                   onError={(e) => {
                                     if (
                                       e.currentTarget.src !==
@@ -2618,7 +2618,7 @@ export function AdminPortal({
                                 />
                               )}
                               <div className="min-w-0">
-                                <div className="truncate font-semibold text-[#4a1936]">
+                                <div className="line-clamp-2 font-semibold text-[#4a1936]">
                                   {order.items
                                     .map(
                                       (i) => `${i.quantity}× ${i.product_name}`,
@@ -2626,7 +2626,7 @@ export function AdminPortal({
                                     .join(", ")}
                                 </div>
                                 <div
-                                  className="truncate text-[10px] text-[#be185d]"
+                                  className="line-clamp-1 text-[10px] text-[#be185d]"
                                   title={order.items
                                     .map(
                                       (i) =>
@@ -2932,7 +2932,7 @@ export function AdminPortal({
                               {c.email}
                             </div>
                           </td>
-                          <td className="table-cell min-w-[190px] max-w-xs">
+                          <td className="table-cell max-w-[240px]">
                             <div className="font-semibold text-[#4a1936]">
                               {c.phone || "—"}
                             </div>
@@ -3894,37 +3894,39 @@ export function AdminPortal({
                 </button>
               </div>
               <div className="panel overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#fff5fa] text-[#9d5b7f]">
-                    <tr>
-                      <th className="table-cell">Name</th>
-                      <th className="table-cell">Email</th>
-                      <th className="table-cell">Role &amp; Permissions</th>
-                      <th className="table-cell">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#fdf0f7]">
-                    {slicePage(users, usersPage).map((u) => (
-                      <tr key={u.id}>
-                        <td className="table-cell font-bold text-[#4a1936]">
-                          {u.name}
-                        </td>
-                        <td className="table-cell">{u.email}</td>
-                        <td className="table-cell">
-                          <span className="rounded-full bg-[#fde7f3] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#be185d]">
-                            {u.role}
-                          </span>
-                          <span className="ml-2 text-[11px] text-[#9d5b7f]">
-                            {u.role === "admin"
-                              ? "Full Owner Access (Staff, Deletes, System Config)"
-                              : "Operational Access (Orders, Crafting, Stock, Reports)"}
-                          </span>
-                        </td>
-                        <td className="table-cell">{u.status}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#fff5fa] text-[#9d5b7f]">
+                      <tr>
+                        <th className="table-cell">Name</th>
+                        <th className="table-cell">Email</th>
+                        <th className="table-cell">Role &amp; Permissions</th>
+                        <th className="table-cell">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#fdf0f7]">
+                      {slicePage(users, usersPage).map((u) => (
+                        <tr key={u.id}>
+                          <td className="table-cell font-bold text-[#4a1936]">
+                            {u.name}
+                          </td>
+                          <td className="table-cell">{u.email}</td>
+                          <td className="table-cell">
+                            <span className="rounded-full bg-[#fde7f3] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#be185d]">
+                              {u.role}
+                            </span>
+                            <span className="ml-2 text-[11px] text-[#9d5b7f]">
+                              {u.role === "admin"
+                                ? "Full Owner Access (Staff, Deletes, System Config)"
+                                : "Operational Access (Orders, Crafting, Stock, Reports)"}
+                            </span>
+                          </td>
+                          <td className="table-cell">{u.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <GlassPagination
                   currentPage={usersPage}
                   totalItems={users.length}
@@ -4311,7 +4313,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/85 bg-white/90 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,42rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/90 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <div className="flex items-start justify-between border-b border-[#fce4f1] pb-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
@@ -4593,7 +4595,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingProduct
                 ? "Edit Finished Product"
@@ -4887,7 +4889,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,32rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingMaterial ? "Edit Raw Material" : "Add Raw Material Supply"}
             </h2>
@@ -5023,7 +5025,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/92 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               {editingSupplier ? "Edit Supplier" : "Add Craft & Bead Supplier"}
             </h2>
@@ -5194,7 +5196,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/90 bg-white/95 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,36rem)] overflow-y-auto rounded-3xl border border-white/90 bg-white/95 p-4 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold text-[#4a1936]">
@@ -5366,7 +5368,7 @@ export function AdminPortal({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,28rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/88 p-5 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
               Add Studio Staff Account
             </h2>
@@ -5441,7 +5443,7 @@ export function AdminPortal({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/65 p-4"
           role="dialog"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,28rem)] overflow-y-auto rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8">
             <img
               alt="Minilikha"
               className="mx-auto h-14 w-40 object-contain"
@@ -5480,7 +5482,7 @@ export function AdminPortal({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-4 backdrop-blur-sm"
           role="dialog"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-white/85 bg-white/88 p-6 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl">
+          <div className="max-h-[90dvh] w-full max-w-[min(94vw,32rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/88 p-5 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <div className="flex items-start justify-between border-b border-[#fce4f1] pb-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
