@@ -338,7 +338,12 @@ export function AdminPortal({
         ])
       apiDownBackoffUntilRef.current = 0
       setDashboard(dashRes)
-      setOrders(ordRes.orders)
+      setOrders((previous) => ordRes.orders.map((incoming) => {
+        const current = previous.find((order) => order.id === incoming.id)
+        return current && Date.parse(current.updated_at) > Date.parse(incoming.updated_at)
+          ? current
+          : incoming
+      }))
       setProducts(prodRes.products)
       setMaterials(matRes.materials)
       setSuppliers(supRes.suppliers)

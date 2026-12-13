@@ -7,7 +7,7 @@ import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
 import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress, orderStatusForDelivery } from "./delivery.js"
-import { createTransactionSync } from "./transaction-sync.js"
+import { createTransactionSync, expectedOrderStatus } from "./transaction-sync.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
@@ -793,10 +793,11 @@ function normalizeOrderStatusValue(rawStatus, cancelInfo = null) {
 function normalizeOrder(o, items = []) {
   const { cancel_reason, admin_notes, meta, is_cancelled_meta } =
     extractCancelAndNotes(o)
-  const order_status = normalizeOrderStatusValue(o.order_status, {
+  const normalizedStatus = normalizeOrderStatusValue(o.order_status, {
     cancel_reason,
     is_cancelled_meta,
   })
+  const order_status = normalizedStatus === "Cancelled" ? "Cancelled" : expectedOrderStatus(o)
   const subtotal = Number(o.subtotal || 0)
   const shipping_fee = Number(o.shipping_fee || 0)
   const total = Number(o.total || 0)
