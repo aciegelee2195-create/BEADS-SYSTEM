@@ -1,6 +1,15 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { getDeliveryProgress, withDeliveryProgress } from "./delivery.js"
+import { getDeliveryProgress, withDeliveryProgress, orderStatusForDelivery } from "./delivery.js"
+
+test("delivered and collected orders become Completed and cannot regress", () => {
+  for (const current of ["Pending", "Processing", "Shipped"]) {
+    assert.equal(orderStatusForDelivery(current, "Delivered"), "Completed")
+    assert.equal(orderStatusForDelivery(current, "Collected"), "Completed")
+  }
+  assert.equal(orderStatusForDelivery("Completed", "Order Placed"), "Completed")
+  assert.equal(orderStatusForDelivery("Cancelled", "Delivered"), "Cancelled")
+})
 
 test("closed orders override stale delivery stages", () => {
   assert.equal(getDeliveryProgress({ order_status: "Cancelled" }, { delivery_progress: "In Transit" }), "Cancelled")

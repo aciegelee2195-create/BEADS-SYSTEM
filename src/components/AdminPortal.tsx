@@ -4558,6 +4558,7 @@ export function AdminPortal({
                     <select
                       className="form-input"
                       value={editOrderStatus}
+                      disabled={selectedOrder.order_status === "Completed"}
                       onChange={(e) =>
                         setEditOrderStatus(e.target.value as OrderStatus)
                       }

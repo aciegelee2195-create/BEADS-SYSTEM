@@ -6,7 +6,7 @@ import express from "express"
 import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
-import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress } from "./delivery.js"
+import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress, orderStatusForDelivery } from "./delivery.js"
 import { createTransactionSync } from "./transaction-sync.js"
 import {
   ensureProductBucket,
@@ -2759,9 +2759,7 @@ app.patch("/api/orders/:id/delivery", requireAuth, requireAdmin, async (req, res
       return res.status(400).json({ error: "That stage does not match the order's delivery method." })
     }
     const nextMeta = withDeliveryProgress(meta, stage)
-    const nextStatus = ["Delivered", "Collected"].includes(stage) ? "Completed"
-      : ["Picked Up by Courier", "In Transit", "Out for Delivery"].includes(stage) ? "Shipped"
-      : stage === "Preparing Parcel" && status === "Pending" ? "Processing" : status
+    const nextStatus = orderStatusForDelivery(status, stage)
     let query = supabase.from("orders").update({
       order_status: nextStatus,
       admin_notes: composeStoredAdminNotes(admin_notes, cancel_reason, nextMeta),
@@ -2827,6 +2825,9 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
     const nextOrderStatus = validOrderStatuses.includes(order_status)
       ? order_status
       : existingNormalizedStatus
+    if (existingNormalizedStatus === "Completed" && nextOrderStatus !== "Completed") {
+      return res.status(400).json({ error: "Completed orders must remain Completed. Payment details and notes can still be updated." })
+    }
     const nextPaymentStatus = validPaymentStatuses.includes(payment_status)
       ? payment_status
       : existing.payment_status
@@ -2916,10 +2917,12 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .from("orders")
       .update(orderPatchPayload)
       .eq("id", orderId)
+      .eq("order_status", existing.order_status)
       .select("*")
-      .single()
+      .maybeSingle()
 
     if (error) throw error
+    if (!updated) return res.status(409).json({ error: "This order changed in another session. Refresh before saving again." })
     await syncOrderStatusToTransactions(
       existing.order_number,
       nextOrderStatus,

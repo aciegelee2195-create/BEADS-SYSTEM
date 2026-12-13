@@ -3,6 +3,14 @@ export const DELIVERY_STAGES = [
   "In Transit", "Out for Delivery", "Delivered", "Collected", "Cancelled",
 ]
 
+export function orderStatusForDelivery(currentStatus, stage) {
+  if (["Completed", "Cancelled"].includes(currentStatus)) return currentStatus
+  if (["Delivered", "Collected"].includes(stage)) return "Completed"
+  if (["Picked Up by Courier", "In Transit", "Out for Delivery"].includes(stage)) return "Shipped"
+  if (stage === "Preparing Parcel" && currentStatus === "Pending") return "Processing"
+  return currentStatus
+}
+
 export function getDeliveryProgress(order, meta = {}) {
   const status = String(order.order_status || "").toLowerCase()
   if (status === "cancelled" || meta.cancelled) return "Cancelled"
