@@ -241,6 +241,8 @@ export function Storefront({
   const [receipt, setReceipt] = useState<Order | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null)
+  const [cancelledOrderConfirm, setCancelledOrderConfirm] =
+    useState<Order | null>(null)
   const [cancelReasonChoice, setCancelReasonChoice] = useState(
     cancellationReasons[0],
   )
@@ -740,8 +742,11 @@ export function Storefront({
         setReceipt(updated)
       }
       setCancellingOrder(null)
-      await refreshProducts()
-      showToast("Order cancelled. Finished & raw material stock restored.")
+      setCancelledOrderConfirm(updated)
+      await Promise.all([refreshMyOrders(), refreshProducts()])
+      showToast(
+        `Order ${updated.order_number} cancelled. Stock has been restored.`,
+      )
     } catch (err) {
       setCancelError(
         err instanceof Error ? err.message : "Failed to cancel order.",
@@ -1844,13 +1849,26 @@ export function Storefront({
                         </p>
                       )}
 
-                      {normalizeStatusLabel(order.order_status) === "Cancelled" &&
-                        order.cancel_reason && (
-                          <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
-                            <strong>Cancellation Reason:</strong>{" "}
-                            {order.cancel_reason}
-                          </p>
-                        )}
+                      {normalizeStatusLabel(order.order_status) === "Cancelled" && (
+                        <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
+                          <span
+                            className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white"
+                            aria-hidden="true"
+                          >
+                            ✓
+                          </span>
+                          <div>
+                            <p className="font-bold text-rose-800">
+                              Order Cancelled Confirmed
+                            </p>
+                            {order.cancel_reason && (
+                              <p className="mt-0.5 text-rose-700">
+                                <strong>Reason:</strong> {order.cancel_reason}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#fde7f3] pt-3">
                         <div className="text-xs text-[#7c385e]">
@@ -2612,10 +2630,110 @@ export function Storefront({
                   disabled={submittingCancel}
                   className="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-700 disabled:opacity-60"
                 >
-                  {submittingCancel ? "Cancelling..." : "Confirm Cancel"}
+                  {submittingCancel ? "Cancelling Order..." : "Confirm Cancel Order"}
                 </button>
               </div>
             </form>
+          </section>
+        </>
+      )}
+
+      {/* Order Cancelled Confirmation Modal */}
+      {cancelledOrderConfirm && (
+        <>
+          <button
+            className="cart-backdrop cancel-order-backdrop"
+            aria-label="Close cancellation confirmation"
+            onClick={() => setCancelledOrderConfirm(null)}
+          />
+          <section
+            className="checkout-dialog cancel-order-dialog max-w-md"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="cancel-confirmed-title"
+          >
+            <div className="p-5 text-center sm:p-6">
+              <div
+                className="mx-auto flex size-14 items-center justify-center rounded-full border-2 border-emerald-200 bg-emerald-50 text-2xl font-bold text-emerald-600 shadow-sm"
+                aria-hidden="true"
+              >
+                ✓
+              </div>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-widest text-rose-600">
+                Cancellation Confirmed
+              </p>
+              <h2
+                id="cancel-confirmed-title"
+                className="mt-1 font-serif text-2xl text-[#4a1936]"
+              >
+                Your order has been cancelled
+              </h2>
+              <p className="mt-1.5 text-xs text-[#7c385e]">
+                Order{" "}
+                <strong className="text-[#4a1936]">
+                  {cancelledOrderConfirm.order_number}
+                </strong>{" "}
+                is now marked as <strong>Cancelled</strong>, MiniLikha Admin has
+                been notified, and product stock has been restored.
+              </p>
+
+              <div className="mt-4 space-y-2 rounded-2xl border border-[#f5bfd8] bg-[#fff5fa] p-3.5 text-left text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#9d5b7f]">Order Number</span>
+                  <strong className="text-[#4a1936]">
+                    {cancelledOrderConfirm.order_number}
+                  </strong>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#9d5b7f]">Updated Status</span>
+                  <span className="status-pill status-pill-cancelled">
+                    Cancelled
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#9d5b7f]">Order Amount</span>
+                  <strong className="text-[#4a1936]">
+                    ₱{cancelledOrderConfirm.total.toFixed(2)}
+                  </strong>
+                </div>
+                {cancelledOrderConfirm.cancel_reason && (
+                  <div className="border-t border-[#f8cce0] pt-2">
+                    <span className="block text-[11px] font-semibold text-[#9d5b7f]">
+                      Submitted Reason
+                    </span>
+                    <p className="mt-0.5 font-semibold text-[#6b274e]">
+                      {cancelledOrderConfirm.cancel_reason}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ord = cancelledOrderConfirm
+                    setCancelledOrderConfirm(null)
+                    setReceipt(ord)
+                    setReceiptOpen(true)
+                  }}
+                  className="secondary-button mt-0 flex-1 py-2.5 text-xs"
+                >
+                  View Cancelled Receipt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelledOrderConfirm(null)
+                    setOrderTab("Cancelled")
+                    setOrdersOpen(true)
+                  }}
+                  className="primary-button flex-1 py-2.5 text-xs"
+                >
+                  Done · View Cancelled Tab
+                </button>
+              </div>
+            </div>
           </section>
         </>
       )}

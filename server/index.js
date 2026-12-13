@@ -2573,7 +2573,16 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       .eq("id", orderId)
       .maybeSingle()
 
-    if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
+    const reqEmail = String(req.user.email || "").trim().toLowerCase()
+    const orderEmail = String(existing?.customer_email || "")
+      .trim()
+      .toLowerCase()
+    const ownsOrder =
+      existing &&
+      (Number(existing.user_id) === Number(req.user.id) ||
+        (reqEmail && orderEmail && reqEmail === orderEmail))
+
+    if (!ownsOrder) {
       return res.status(404).json({ error: "Order not found." })
     }
     const currentStatus = normalizeOrderStatusValue(existing.order_status)
@@ -2670,13 +2679,20 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
 
 app.get("/api/orders/my", requireAuth, async (req, res) => {
   try {
+    const reqEmail = String(req.user.email || "").trim().toLowerCase()
     const { data, error } = await supabase
       .from("orders")
       .select("*")
-      .eq("user_id", req.user.id)
       .order("placed_at", { ascending: false })
     if (error) throw error
-    res.json({ orders: await attachOrderItems(data || []) })
+    const myRows = (data || []).filter((o) => {
+      const oEmail = String(o.customer_email || "").trim().toLowerCase()
+      return (
+        Number(o.user_id) === Number(req.user.id) ||
+        (reqEmail && oEmail && reqEmail === oEmail)
+      )
+    })
+    res.json({ orders: await attachOrderItems(myRows) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to fetch orders." })
   }
