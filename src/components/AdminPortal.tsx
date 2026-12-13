@@ -165,8 +165,6 @@ export function AdminPortal({
   const [savingOrder, setSavingOrder] = useState(false)
   const [savingDelivery, setSavingDelivery] = useState<number | null>(null)
   const [savedDeliveryId, setSavedDeliveryId] = useState<number | null>(null)
-  const [savingStatusId, setSavingStatusId] = useState<number | null>(null)
-  const [savedStatusId, setSavedStatusId] = useState<number | null>(null)
 
   // Sales Management filters
   const [salesQuery, setSalesQuery] = useState("")
@@ -460,26 +458,6 @@ export function AdminPortal({
       flash(err instanceof Error ? err.message : "Could not update order")
     } finally {
       setSavingOrder(false)
-    }
-  }
-
-  const handleStatusChange = async (order: Order, status: OrderStatus) => {
-    setSavedStatusId(null)
-    setSavingStatusId(order.id)
-    try {
-      const { order: saved } = await api.updateOrderStatus(order.id, { order_status: status })
-      setOrders((previous) => previous.map((item) => item.id === saved.id ? saved : item))
-      if (selectedOrder?.id === saved.id) {
-        setSelectedOrder(saved)
-        setEditOrderStatus(saved.order_status)
-        setReceiptReadOnly(saved.order_status === "Cancelled")
-      }
-      setSavedStatusId(saved.id)
-      flash(`Order status saved: ${saved.order_status}. Visible in the customer's account.`)
-    } catch (error) {
-      flash(error instanceof Error ? error.message : "Could not save order status")
-    } finally {
-      setSavingStatusId(null)
     }
   }
 
@@ -2714,17 +2692,7 @@ export function AdminPortal({
                             </div>
                           </td>
                           <td className="table-cell">
-                            <select
-                              aria-label={`Order status for ${order.order_number}`}
-                              className={`${orderBadgeClass(order.order_status)} min-w-32 border border-[#f5bfd8] px-3 py-2 outline-none focus:ring-2 focus:ring-pink-400 disabled:opacity-70`}
-                              value={order.order_status}
-                              disabled={order.order_status === "Cancelled" || savingStatusId !== null || savingDelivery !== null || savingOrder}
-                              onChange={(event) => handleStatusChange(order, event.target.value as OrderStatus)}
-                            >
-                              {orderStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
-                            </select>
-                            {savingStatusId === order.id && <p role="status" className="mt-1 text-[10px] text-[#9d5b7f]">Saving…</p>}
-                            {savingStatusId !== order.id && savedStatusId === order.id && <p role="status" className="mt-1 text-[10px] text-emerald-700">Saved to database</p>}
+                            <span className={orderBadgeClass(order.order_status)}>{order.order_status}</span>
                             {order.order_status === "Cancelled" &&
                               order.cancel_reason && (
                                 <div
@@ -2739,7 +2707,7 @@ export function AdminPortal({
                             <select
                               aria-label={`Delivery progress for ${order.order_number}`}
                               value={order.delivery_progress || "Order Placed"}
-                              disabled={savingDelivery !== null || savingStatusId !== null || savingOrder || ["Cancelled", "Completed"].includes(order.order_status)}
+                              disabled={savingDelivery !== null || savingOrder || ["Cancelled", "Completed"].includes(order.order_status)}
                               onChange={(event) => handleDeliveryChange(order, event.target.value as DeliveryProgress)}
                               className="min-w-44 rounded-full border border-[#f5bfd8] bg-[#fff5fa] px-3 py-2 font-semibold text-[#be185d] outline-none focus:ring-2 focus:ring-pink-400 disabled:opacity-60"
                             >
@@ -4589,6 +4557,7 @@ export function AdminPortal({
                     <select
                       className="form-input"
                       value={editOrderStatus}
+                      disabled
                       onChange={(e) =>
                         setEditOrderStatus(e.target.value as OrderStatus)
                       }

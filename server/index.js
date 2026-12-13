@@ -2832,6 +2832,9 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
     const nextOrderStatus = validOrderStatuses.includes(order_status)
       ? order_status
       : existingNormalizedStatus
+    if (existingNormalizedStatus === "Completed" && nextOrderStatus !== "Completed") {
+      return res.status(400).json({ error: "Completed orders cannot be reopened." })
+    }
     const nextPaymentStatus = validPaymentStatuses.includes(payment_status)
       ? payment_status
       : existing.payment_status
