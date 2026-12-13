@@ -135,3 +135,17 @@ test("a correct transaction cannot hide an incorrect source order status", async
   assert.equal(db.tables.orders[0].order_status, "Completed")
   assert.equal(db.tables.transactions[0].status, "Completed")
 })
+
+test("an admin correction to a completed order remains saved on subsequent refreshes", async () => {
+  const db = fakeDatabase(), sync = createTransactionSync(db)
+  db.tables.orders[0].order_status = "Completed"
+  db.tables.orders[0].admin_notes = '[[META:{"delivery_progress":"Delivered"}]]'
+  await sync.reconcile()
+  db.tables.orders[0].order_status = "Processing"
+  db.tables.orders[0].admin_notes = '[[META:{"delivery_progress":"Preparing Parcel"}]]'
+  await sync.reconcile()
+  assert.equal(db.tables.orders[0].order_status, "Processing")
+  assert.equal(db.tables.transactions[0].status, "Processing")
+  assert.equal((await sync.reconcile()).unchanged, 1)
+  assert.equal(db.tables.orders[0].order_status, "Processing")
+})

@@ -366,6 +366,9 @@ export function Storefront({
     }
   }
 
+  const refreshMyOrdersRef = useRef(refreshMyOrders)
+  refreshMyOrdersRef.current = refreshMyOrders
+
   useEffect(() => {
     refreshProducts()
     const onFocus = () => {
@@ -379,10 +382,15 @@ export function Storefront({
       backoffUntilRef.current = 0
       setLiveConnected(true)
       refreshProducts()
+      refreshMyOrdersRef.current()
     }
-    source.onmessage = () => {
+    source.onmessage = (message) => {
       setLiveConnected(true)
       refreshProducts()
+      try {
+        const event = JSON.parse(message.data)
+        if (event.type === "stock_update" && event.event?.type !== "buying") refreshMyOrdersRef.current()
+      } catch { /* Periodic order refresh remains available if an event is malformed. */ }
     }
     source.onerror = () => {
       setLiveConnected(false)

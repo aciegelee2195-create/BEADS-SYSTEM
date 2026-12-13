@@ -31,6 +31,7 @@ app.use(cors())
 app.use(express.json({ limit: "12mb" }))
 // Announce successful database writes so every open admin/customer view refreshes.
 app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store")
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
     /^\/(products|materials|suppliers|orders|admin\/users|auth\/profile|auth\/register)(\/|$)/.test(req.path)) {
     res.on("finish", () => {
@@ -2831,9 +2832,6 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
     const nextOrderStatus = validOrderStatuses.includes(order_status)
       ? order_status
       : existingNormalizedStatus
-    if (existingNormalizedStatus === "Completed" && nextOrderStatus !== "Completed") {
-      return res.status(400).json({ error: "Completed orders must remain Completed. Payment details and notes can still be updated." })
-    }
     const nextPaymentStatus = validPaymentStatuses.includes(payment_status)
       ? payment_status
       : existing.payment_status
@@ -2919,13 +2917,13 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       orderPatchPayload.cancel_reason = finalCancelReason
     }
 
-    const { data: updated, error } = await supabase
+    let statusQuery = supabase
       .from("orders")
       .update(orderPatchPayload)
       .eq("id", orderId)
       .eq("order_status", existing.order_status)
-      .select("*")
-      .maybeSingle()
+    statusQuery = existing.admin_notes === null ? statusQuery.is("admin_notes", null) : statusQuery.eq("admin_notes", existing.admin_notes)
+    const { data: updated, error } = await statusQuery.select("*").maybeSingle()
 
     if (error) throw error
     if (!updated) return res.status(409).json({ error: "This order changed in another session. Refresh before saving again." })
@@ -2934,6 +2932,11 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       nextOrderStatus,
       finalCancelReason,
     )
+    const { data: confirmed, error: confirmError } = await supabase.from("orders").select("*").eq("id", orderId).single()
+    if (confirmError) throw confirmError
+    if (normalizeOrderStatusValue(confirmed.order_status, extractCancelAndNotes(confirmed)) !== nextOrderStatus) {
+      return res.status(409).json({ error: "The order changed while saving. Refresh to see its latest status." })
+    }
 
     broadcastLiveStock({
       id: `evt-${Date.now()}-status`,
@@ -2942,7 +2945,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       productIds: [],
       timestamp: new Date().toISOString(),
     })
-    const [orderWithItems] = await attachOrderItems([updated])
+    const [orderWithItems] = await attachOrderItems([confirmed])
     res.json({ order: orderWithItems })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to update order." })
