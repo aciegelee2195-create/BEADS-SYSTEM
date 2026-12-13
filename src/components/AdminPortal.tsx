@@ -186,6 +186,9 @@ export function AdminPortal({
 
   // Raw Material modal & filters
   const [materialModalOpen, setMaterialModalOpen] = useState(false)
+  const [materialImageData, setMaterialImageData] = useState("")
+  const [materialImageName, setMaterialImageName] = useState("")
+  const [materialImageError, setMaterialImageError] = useState("")
   const [editingMaterial, setEditingMaterial] = useState<RawMaterial | null>(
     null,
   )
@@ -697,7 +700,7 @@ export function AdminPortal({
   const handleSaveMaterial = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const payload: Partial<RawMaterial> = {
+    const payload: Partial<RawMaterial> & { imageDataUrl?: string; imageFileName?: string } = {
       name: String(form.get("name") || "").trim(),
       sku: String(form.get("sku") || "").trim(),
       category: String(form.get("category") || "Glass"),
@@ -707,6 +710,8 @@ export function AdminPortal({
       reorder: Math.max(10, Number(form.get("reorder") || 10)),
       unit: String(form.get("unit") || "packs").trim(),
       unit_cost: Number(form.get("unit_cost") || 100),
+      imageDataUrl: materialImageData || undefined,
+      imageFileName: materialImageName || undefined,
     }
     setSavingMaterial(true)
     try {
@@ -718,9 +723,13 @@ export function AdminPortal({
         flash(`Added raw material: ${payload.name}`)
       }
       setMaterialModalOpen(false)
+      setMaterialImageData("")
+      setMaterialImageName("")
+      setMaterialImageError("")
       setEditingMaterial(null)
       await loadAll()
     } catch (err) {
+      setMaterialImageError(err instanceof Error ? err.message : "Failed to save raw material")
       flash(err instanceof Error ? err.message : "Failed to save raw material")
     } finally {
       setSavingMaterial(false)
@@ -2215,6 +2224,9 @@ export function AdminPortal({
                     className="primary-button"
                     onClick={() => {
                       setEditingMaterial(null)
+                      setMaterialImageData("")
+                      setMaterialImageName("")
+                      setMaterialImageError("")
                       setMaterialModalOpen(true)
                     }}
                   >
@@ -2316,6 +2328,9 @@ export function AdminPortal({
                                   type="button"
                                   onClick={() => {
                                     setEditingMaterial(m)
+                                    setMaterialImageData("")
+                                    setMaterialImageName("")
+                                    setMaterialImageError("")
                                     setMaterialModalOpen(true)
                                   }}
                                   className="rounded-lg bg-[#fde7f3] px-2.5 py-1 text-[11px] font-bold text-[#be185d]"
@@ -4933,6 +4948,32 @@ export function AdminPortal({
               {editingMaterial ? "Edit Raw Material" : "Add Raw Material Supply"}
             </h2>
             <form onSubmit={handleSaveMaterial} className="mt-4 space-y-3">
+              <label className="form-label">
+                Material picture
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="form-input"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (!file) return
+                    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
+                      setMaterialImageData("")
+                      setMaterialImageName("")
+                      setMaterialImageError("Choose a JPG, PNG, WebP or GIF image up to 8 MB.")
+                      event.target.value = ""
+                      return
+                    }
+                    setMaterialImageError("")
+                    const reader = new FileReader()
+                    reader.onload = () => { setMaterialImageData(String(reader.result)); setMaterialImageName(file.name) }
+                    reader.onerror = () => setMaterialImageError("Could not read the picture. Please choose it again.")
+                    reader.readAsDataURL(file)
+                  }}
+                />
+              </label>
+              {(materialImageData || editingMaterial?.image) && <img src={materialImageData || resolveProductImage(editingMaterial?.image)} alt="Material picture preview" className="h-24 w-24 rounded-xl object-cover" />}
+              {materialImageError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{materialImageError}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="form-label">
                   Raw Material Name *

@@ -1856,6 +1856,8 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
       unit_cost = 120,
       supplier = "Manila Miyuki & Glass Bead Co.",
       image = "",
+      imageDataUrl = "",
+      imageFileName = "",
     } = req.body || {}
 
     if (!name?.trim()) {
@@ -1872,6 +1874,12 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
           : "Sufficient"
 
     const finalMatSku = sku?.trim() || `MAT-${Date.now().toString().slice(-4)}`
+    const { data: duplicate, error: duplicateError } = await supabase.from("materials").select("id").eq("sku", finalMatSku).maybeSingle()
+    if (duplicateError) throw duplicateError
+    if (duplicate) return res.status(409).json({ error: `SKU ${finalMatSku} is already in use. Enter a different SKU.` })
+    const imageUrl = imageDataUrl
+      ? await uploadDataUrlToProductBucket(imageDataUrl, imageFileName || name, "materials")
+      : image ? resolveBucketImageUrl(image) : getProductBucketPublicUrl("bead-mix.jpg")
     materialBranchesCache[finalMatSku] = normalizeOrgName(org_name)
     await saveMaterialBranchesMap()
 
@@ -1888,14 +1896,14 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
         supplier: supplier.trim(),
         status,
         audited: composeMaterialAudited("", unit_cost),
-        image: image
-          ? resolveBucketImageUrl(image)
-          : getProductBucketPublicUrl("bead-mix.jpg"),
+        image: imageUrl,
       })
       .select("*")
       .single()
 
+    if (error?.code === "23505") return res.status(409).json({ error: `SKU ${finalMatSku} is already in use. Enter a different SKU.` })
     if (error) throw error
+    if (created.image !== imageUrl) throw new Error("The material was created, but its picture could not be verified. Please edit it to retry.")
     if (supplier?.trim() && (await isSuppliersTableReady())) {
       const { data: existSup } = await supabase
         .from("suppliers")
@@ -1960,6 +1968,9 @@ app.put("/api/materials/:id", requireAuth, requireAdmin, async (req, res) => {
           : "Sufficient"
 
     const nextMatSku = req.body?.sku?.trim() || existing.sku
+    const nextImage = req.body?.imageDataUrl
+      ? await uploadDataUrlToProductBucket(req.body.imageDataUrl, req.body.imageFileName || req.body.name || existing.name, "materials")
+      : existing.image
     if (req.body?.org_name !== undefined) {
       materialBranchesCache[nextMatSku] = normalizeOrgName(req.body.org_name)
       await saveMaterialBranchesMap()
@@ -1981,13 +1992,16 @@ app.put("/api/materials/:id", requireAuth, requireAdmin, async (req, res) => {
             : existing.supplier,
         status: nextStatus,
         audited: composeMaterialAudited("", nextCost),
+        image: nextImage,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
       .select("*")
       .single()
 
+    if (error?.code === "23505") return res.status(409).json({ error: `SKU ${nextMatSku} is already in use. Enter a different SKU.` })
     if (error) throw error
+    if (updated.image !== nextImage) throw new Error("The material was updated, but its picture could not be verified.")
     res.json({ material: normalizeMaterial(updated) })
   } catch (err) {
     res

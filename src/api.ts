@@ -217,13 +217,13 @@ export const api = {
   // Raw Materials & Inventory linkage
   getMaterials: () => request<{ materials: RawMaterial[] }>("/api/materials"),
 
-  createMaterial: (payload: Partial<RawMaterial>) =>
+  createMaterial: (payload: Partial<RawMaterial> & { imageDataUrl?: string; imageFileName?: string }) =>
     request<{ material: RawMaterial }>("/api/materials", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  updateMaterial: (id: string, payload: Partial<RawMaterial>) =>
+  updateMaterial: (id: string, payload: Partial<RawMaterial> & { imageDataUrl?: string; imageFileName?: string }) =>
     request<{ material: RawMaterial }>(`/api/materials/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
