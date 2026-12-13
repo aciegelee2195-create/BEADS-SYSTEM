@@ -1499,6 +1499,10 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       .single()
 
     if (error) return res.status(400).json({ error: error.message })
+    const { data: savedProduct, error: savedError } = await supabase.from("products").select("image").eq("id", product.id).single()
+    if (savedError || savedProduct?.image !== finalImageUrl) {
+      return res.status(500).json({ error: "Product was created, but its picture could not be verified. Edit the product to retry." })
+    }
 
     productSpecsCache[product.id] = {
       branch: normalizeOrgName(org_name),
@@ -1639,6 +1643,7 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       .single()
 
     if (error) throw error
+    if (product.image !== nextImage) throw new Error("Product was updated, but its picture could not be verified. Please try editing it again.")
     const normalized = normalizeProduct(product)
     const stockDelta = Number(product.stock) - Number(existing.stock)
     broadcastLiveStock(

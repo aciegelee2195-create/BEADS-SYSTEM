@@ -1,4 +1,5 @@
 import path from "node:path"
+import crypto from "node:crypto"
 import { supabase } from "./supabase.js"
 
 export const PRODUCT_BUCKET = "product-images"
@@ -46,14 +47,15 @@ export async function ensureProductBucket() {
           throw createErr
         }
       } else if (!existing.public) {
-        await supabase.storage.updateBucket(PRODUCT_BUCKET, {
+        const { error } = await supabase.storage.updateBucket(PRODUCT_BUCKET, {
           public: true,
           fileSizeLimit: 8 * 1024 * 1024,
         })
+        if (error) throw error
       }
     })()
   }
-  return bucketReadyPromise
+  try { return await bucketReadyPromise } catch (error) { bucketReadyPromise = null; throw error }
 }
 
 export function getProductBucketPublicUrl(objectPath) {
@@ -170,6 +172,15 @@ export async function uploadDataUrlToProductBucket(
       .replace(/^-+|-+$/g, "")
       .slice(0, 40) || "product"
 
-  const objectPath = `${folder}/${Date.now()}-${baseSlug}.${ext}`
-  return uploadBufferToProductBucket(buffer, objectPath, mimeType)
+  if (!EXT_BY_MIME[mimeType] || buffer.length === 0 || buffer.length > 8 * 1024 * 1024) {
+    throw new Error("Please select a supported image smaller than 8 MB.")
+  }
+  const objectPath = `${folder}/${crypto.randomUUID()}-${baseSlug}.${ext}`
+  const url = await uploadBufferToProductBucket(buffer, objectPath, mimeType)
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) {
+    throw new Error("The uploaded image could not be accessed. Please try again.")
+  }
+  await response.body?.cancel()
+  return url
 }
