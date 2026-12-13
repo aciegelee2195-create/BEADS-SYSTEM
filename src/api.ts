@@ -12,6 +12,7 @@ import type {
   Supplier,
   User,
 } from "./types"
+import { requestJson } from "./http"
 
 const CUSTOMER_TOKEN_KEY = "minilikha_customer_token"
 const ADMIN_TOKEN_KEY = "minilikha_admin_token"
@@ -93,19 +94,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`)
-  }
-  return data as T
+  return requestJson<T>(`${API_BASE}${path}`, { ...options, headers })
 }
 
 export const api = {
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, scope: isAdminRoute() ? "admin" : "customer" }),
     }),
 
   register: (payload: {

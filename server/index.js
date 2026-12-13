@@ -1227,7 +1227,7 @@ app.post("/api/auth/register", async (req, res) => {
 // Auth: Login
 app.post("/api/auth/login", async (req, res) => {
   try {
-    const { email, password } = req.body || {}
+    const { email, password, scope } = req.body || {}
     if (!email?.trim() || !password) {
       return res.status(400).json({ error: "Email and password are required." })
     }
@@ -1238,6 +1238,12 @@ app.post("/api/auth/login", async (req, res) => {
     }
     if (user.status !== "Active") {
       return res.status(403).json({ error: "This account is currently inactive." })
+    }
+    if (scope === "customer" && user.role !== "customer") {
+      return res.status(403).json({ error: "This is an admin or staff account. Sign in at /admin, or create a separate customer account to shop." })
+    }
+    if (scope === "admin" && user.role === "customer") {
+      return res.status(403).json({ error: "This is a customer account. Sign in on the Customer Shop (/)." })
     }
     const token = signToken({ userId: user.id, role: user.role, table })
     res.json({ token, user: sanitizeUser(user) })

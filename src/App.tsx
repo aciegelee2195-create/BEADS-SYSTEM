@@ -325,6 +325,9 @@ function CustomerLoginScreen({
           {error && (
             <p className="form-notice text-rose-600" role="alert">
               {error}
+              {error.includes("/admin") && (
+                <a href="/admin" className="ml-1 font-bold underline">Open Admin Login</a>
+              )}
             </p>
           )}
           {successMsg && (
@@ -342,7 +345,7 @@ function CustomerLoginScreen({
             disabled={loading}
           >
             {loading
-              ? "Please wait..."
+              ? mode === "login" ? "Connecting…" : "Please wait..."
               : mode === "login"
                 ? "Sign in to Shop"
                 : mode === "register"
