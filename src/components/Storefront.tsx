@@ -8,6 +8,7 @@ import {
   resolveProductImage,
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
+import { DeliveryProgress } from "./DeliveryProgress"
 import {
   CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
@@ -359,6 +360,7 @@ export function Storefront({
     try {
       const data = await api.getMyOrders()
       setMyOrders(data.orders)
+      setReceipt((previous) => previous ? data.orders.find((order) => order.id === previous.id) || previous : previous)
     } catch {
       // ignore
     }
@@ -457,6 +459,17 @@ export function Storefront({
       }))
     }
   }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    const refresh = () => { if (!document.hidden) refreshMyOrders() }
+    const timer = window.setInterval(refresh, 15000)
+    window.addEventListener("focus", refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("focus", refresh)
+    }
+  }, [user?.id])
 
   const visibleProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -1840,6 +1853,7 @@ export function Storefront({
                         ))}
                       </div>
 
+                      <DeliveryProgress order={order} />
                       {order.tracking_number && (
                         <p className="mt-3 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs text-[#be185d]">
                           <strong>
@@ -2445,6 +2459,7 @@ export function Storefront({
                   Payment: <strong>{receipt.payment_status}</strong>
                 </span>
               </div>
+              <DeliveryProgress order={receipt} />
               {receipt.tracking_number && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f5bfd8] bg-[#fde7f3]/70 px-3 py-2 text-xs text-[#be185d]">
                   <span>

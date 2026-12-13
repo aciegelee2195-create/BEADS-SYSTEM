@@ -10,6 +10,8 @@ import { GlassPagination } from "./GlassPagination"
 import {
   CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
+  deliveryStages,
+  type DeliveryProgress,
   type CustomerSummary,
   type DashboardData,
   type LiveStockEvent,
@@ -161,6 +163,7 @@ export function AdminPortal({
   const [editTracking, setEditTracking] = useState("")
   const [editNotes, setEditNotes] = useState("")
   const [savingOrder, setSavingOrder] = useState(false)
+  const [savingDelivery, setSavingDelivery] = useState<number | null>(null)
 
   // Sales Management filters
   const [salesQuery, setSalesQuery] = useState("")
@@ -454,6 +457,22 @@ export function AdminPortal({
       flash(err instanceof Error ? err.message : "Could not update order")
     } finally {
       setSavingOrder(false)
+    }
+  }
+
+  const handleDeliveryChange = async (order: Order, stage: DeliveryProgress) => {
+    setSavingDelivery(order.id)
+    try {
+      const result = stage === "Cancelled"
+        ? await api.updateOrderStatus(order.id, { order_status: "Cancelled" })
+        : await api.updateDeliveryProgress(order.id, stage)
+      setOrders((previous) => previous.map((item) => item.id === order.id ? result.order : item))
+      if (selectedOrder?.id === order.id) setSelectedOrder(result.order)
+      flash(`Delivery progress saved: ${result.order.delivery_progress}`)
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "Could not save delivery progress")
+    } finally {
+      setSavingDelivery(null)
     }
   }
 
@@ -2573,6 +2592,7 @@ export function AdminPortal({
                         <th className="table-cell">Payment &amp; Ref</th>
                         <th className="table-cell">12% VAT / Total</th>
                         <th className="table-cell">Order Status</th>
+                        <th className="table-cell">Delivery Progress</th>
                         <th className="table-cell">Date</th>
                         <th className="table-cell">Receipt</th>
                       </tr>
@@ -2684,6 +2704,20 @@ export function AdminPortal({
                                   Reason: {order.cancel_reason}
                                 </div>
                               )}
+                          </td>
+                          <td className="table-cell">
+                            <select
+                              aria-label={`Delivery progress for ${order.order_number}`}
+                              value={order.delivery_progress || "Order Placed"}
+                              disabled={savingDelivery !== null || ["Cancelled", "Completed"].includes(order.order_status)}
+                              onChange={(event) => handleDeliveryChange(order, event.target.value as DeliveryProgress)}
+                              className="min-w-44 rounded-full border border-[#f5bfd8] bg-[#fff5fa] px-3 py-2 font-semibold text-[#be185d] outline-none focus:ring-2 focus:ring-pink-400 disabled:opacity-60"
+                            >
+                              {deliveryStages.filter((stage) => order.shipping_method === "Store pickup"
+                                ? !["Picked Up by Courier", "In Transit", "Out for Delivery", "Delivered"].includes(stage)
+                                : stage !== "Collected").map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                            </select>
+                            {savingDelivery === order.id && <p className="mt-1 text-[10px] text-[#9d5b7f]" role="status">Saving…</p>}
                           </td>
                           <td className="table-cell text-[#9d5b7f]">
                             {new Date(order.placed_at).toLocaleDateString()}

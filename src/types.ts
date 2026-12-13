@@ -142,6 +142,13 @@ export type ShippingMethod =
   | "J&T Express"
   | "LBC Express"
 
+export const deliveryStages = [
+  "Order Placed", "Preparing Parcel", "Ready for Pickup", "Picked Up by Courier",
+  "In Transit", "Out for Delivery", "Delivered", "Collected", "Cancelled",
+] as const
+
+export type DeliveryProgress = (typeof deliveryStages)[number]
+
 export type OrderStatus =
   | "Pending"
   | "Processing"
@@ -188,6 +195,9 @@ export type Order = {
   payment_proof: string
   payment_status: PaymentStatus
   order_status: OrderStatus
+  delivery_progress: DeliveryProgress
+  delivery_updated_at: string
+  delivery_history: { stage: DeliveryProgress; timestamp: string }[]
   tracking_number: string
   cancel_reason?: string
   admin_notes: string

@@ -302,6 +302,12 @@ export const api = {
 
   getAllOrders: () => request<{ orders: Order[] }>("/api/orders"),
 
+  updateDeliveryProgress: (id: number, delivery_progress: Order["delivery_progress"]) =>
+    request<{ order: Order }>(`/api/orders/${id}/delivery`, {
+      method: "PATCH",
+      body: JSON.stringify({ delivery_progress }),
+    }),
+
   updateOrderStatus: (
     id: number,
     payload: {

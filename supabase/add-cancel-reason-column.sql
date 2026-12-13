@@ -13,3 +13,12 @@ BEGIN
     ADD CONSTRAINT transactions_status_check
     CHECK (status IN ('Pending', 'Processing', 'Shipped', 'Completed', 'Cancelled', 'Failed', 'Refunded'));
 END $$;
+
+-- Align mirrored transactions with orders that were actually cancelled.
+-- Keep unrelated failed payments unchanged.
+UPDATE public.transactions AS tx
+SET status = 'Cancelled', updated_at = NOW()
+FROM public.orders AS orders
+WHERE tx.invoice_no = orders.order_number
+  AND LOWER(TRIM(orders.order_status)) = 'cancelled'
+  AND LOWER(TRIM(tx.status)) IN ('failed', 'restored', 'pending');

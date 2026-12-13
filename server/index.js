@@ -6,6 +6,7 @@ import express from "express"
 import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
+import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress } from "./delivery.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
@@ -828,6 +829,9 @@ function normalizeOrder(o, items = []) {
   return {
     ...o,
     order_status,
+    delivery_progress: getDeliveryProgress({ ...o, order_status }, meta),
+    delivery_updated_at: meta.delivery_updated_at || o.updated_at || o.placed_at,
+    delivery_history: Array.isArray(meta.delivery_history) ? meta.delivery_history : [],
     org_name: normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0]),
     cancel_reason,
     admin_notes,
@@ -894,7 +898,7 @@ async function hasOrdersCancelReasonColumn() {
 
 function toTransactionTableStatus(orderStatus) {
   const normalized = normalizeOrderStatusValue(orderStatus)
-  if (normalized === "Cancelled") return "Failed"
+  if (normalized === "Cancelled") return "Cancelled"
   if (normalized === "Completed") return "Completed"
   return "Pending"
 }
@@ -2472,6 +2476,9 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         : ""
 
     const storedNotes = composeStoredAdminNotes("", "", {
+      delivery_progress: "Order Placed",
+      delivery_updated_at: new Date().toISOString(),
+      delivery_history: [{ stage: "Order Placed", timestamp: new Date().toISOString() }],
       vat_rate: 12,
       vat_amount: vatAmount,
       org_name: orderOrg,
@@ -2711,12 +2718,12 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       )
     }
 
-    const nextMeta = {
+    const nextMeta = withDeliveryProgress({
       ...(meta && typeof meta === "object" ? meta : {}),
       cancelled: true,
       cancel_reason: reason,
       cancelled_at: new Date().toISOString(),
-    }
+    }, "Cancelled")
     const storedNotes = composeStoredAdminNotes(
       cleanExistingNotes,
       reason,
@@ -2795,6 +2802,44 @@ app.get("/api/orders", requireAuth, requireAdmin, async (_req, res) => {
     res.json({ orders: await attachOrderItems(data || []) })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to fetch orders." })
+  }
+})
+
+app.patch("/api/orders/:id/delivery", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const stage = req.body?.delivery_progress
+    if (!DELIVERY_STAGES.includes(stage) || stage === "Cancelled") {
+      return res.status(400).json({ error: "Choose a valid delivery stage. Cancel orders using the order cancellation action." })
+    }
+    const { data: existing, error: readError } = await supabase.from("orders").select("*").eq("id", Number(req.params.id)).maybeSingle()
+    if (readError) throw readError
+    if (!existing) return res.status(404).json({ error: "Order not found." })
+    const { meta, admin_notes, cancel_reason, is_cancelled_meta } = extractCancelAndNotes(existing)
+    const status = normalizeOrderStatusValue(existing.order_status, { is_cancelled_meta, cancel_reason })
+    if (["Cancelled", "Completed"].includes(status)) return res.status(400).json({ error: "This order is closed and its delivery progress cannot be changed." })
+    const pickup = existing.shipping_method === "Store pickup"
+    if ((pickup && ["Picked Up by Courier", "In Transit", "Out for Delivery", "Delivered"].includes(stage)) || (!pickup && stage === "Collected")) {
+      return res.status(400).json({ error: "That stage does not match the order's delivery method." })
+    }
+    const nextMeta = withDeliveryProgress(meta, stage)
+    const nextStatus = ["Delivered", "Collected"].includes(stage) ? "Completed"
+      : ["Picked Up by Courier", "In Transit", "Out for Delivery"].includes(stage) ? "Shipped"
+      : stage === "Preparing Parcel" && status === "Pending" ? "Processing" : status
+    let query = supabase.from("orders").update({
+      order_status: nextStatus,
+      admin_notes: composeStoredAdminNotes(admin_notes, cancel_reason, nextMeta),
+      updated_at: new Date().toISOString(),
+    }).eq("id", existing.id).eq("order_status", existing.order_status)
+    query = existing.admin_notes === null ? query.is("admin_notes", null) : query.eq("admin_notes", existing.admin_notes)
+    const { data: updated, error } = await query.select("*").maybeSingle()
+    if (error) throw error
+    if (!updated) return res.status(409).json({ error: "This order was updated elsewhere. Refresh and try again." })
+    if (nextStatus !== status) await syncOrderStatusToTransactions(updated.order_number, nextStatus)
+    broadcastLiveStock({ id: `evt-${Date.now()}-delivery`, type: "purchased", message: `Delivery progress updated for ${updated.order_number}: ${stage}`, productIds: [], timestamp: new Date().toISOString() })
+    const [order] = await attachOrderItems([updated])
+    res.json({ order })
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Could not save delivery progress." })
   }
 })
 
@@ -2890,7 +2935,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       admin_notes !== undefined
         ? String(admin_notes).trim()
         : existingCleanNotes
-    const nextMeta =
+    let nextMeta =
       nextOrderStatus === "Cancelled"
         ? {
             ...(meta && typeof meta === "object" ? meta : {}),
@@ -2899,6 +2944,13 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
             cancelled_at: new Date().toISOString(),
           }
         : meta
+    if (nextOrderStatus !== existingNormalizedStatus) {
+      const stage = nextOrderStatus === "Cancelled" ? "Cancelled"
+        : nextOrderStatus === "Completed" ? (existing.shipping_method === "Store pickup" ? "Collected" : "Delivered")
+        : nextOrderStatus === "Shipped" ? "In Transit"
+        : nextOrderStatus === "Processing" ? "Preparing Parcel" : "Order Placed"
+      nextMeta = withDeliveryProgress(nextMeta, stage)
+    }
     const finalCancelReason =
       nextOrderStatus === "Cancelled"
         ? existingCancelReason || "Cancelled by Studio Admin"
