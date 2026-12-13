@@ -7,6 +7,7 @@ import cors from "cors"
 import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
 import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress } from "./delivery.js"
+import { createTransactionSync } from "./transaction-sync.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
@@ -24,9 +25,22 @@ if (!isSupabaseConfigured || !supabase) {
 
 const app = express()
 const PORT = Number(process.env.PORT || 3001)
+const transactionSync = createTransactionSync(supabase)
 
 app.use(cors())
 app.use(express.json({ limit: "12mb" }))
+// Announce successful database writes so every open admin/customer view refreshes.
+app.use("/api", (req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+    /^\/(products|materials|suppliers|orders|admin\/users|auth\/profile|auth\/register)(\/|$)/.test(req.path)) {
+    res.on("finish", () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        broadcastLiveStock({ id: `evt-${crypto.randomUUID()}`, type: "restocked", message: "Studio records updated.", productIds: [], timestamp: new Date().toISOString() })
+      }
+    })
+  }
+  next()
+})
 
 ensureProductBucket().catch((err) => {
   console.warn("Product storage bucket check warning:", err.message)
@@ -329,35 +343,8 @@ async function loadSuppliers() {
       .from("suppliers")
       .select("*")
       .order("code", { ascending: true })
-    if (!error && data && data.length > 0) {
-      return data.map(normalizeSupplierRow)
-    }
-    if (!error && (!data || data.length === 0)) {
-      const toSeed = DEFAULT_SUPPLIERS.map((s) => ({
-        code: s.code,
-        supplier_code: s.code,
-        org_name: s.org_name,
-        name: s.name,
-        contact_person: s.contact_person,
-        email: s.email,
-        phone: s.phone,
-        address: s.address,
-        platform_link: s.platform_link,
-        website: s.platform_link,
-        material_focus: s.material_focus,
-        materials_supplied: s.material_focus,
-        payment_terms: s.payment_terms,
-        lead_time_days: s.lead_time_days,
-        lead_time: s.lead_time_days,
-        status: s.status,
-        notes: s.notes,
-      }))
-      const { data: seeded } = await supabase
-        .from("suppliers")
-        .upsert(toSeed, { onConflict: "name" })
-        .select("*")
-      if (seeded?.length) return seeded.map(normalizeSupplierRow)
-    }
+    if (error) throw error
+    return (data || []).map(normalizeSupplierRow)
   }
 
   if (suppliersCache) return suppliersCache
@@ -383,17 +370,15 @@ async function loadSuppliers() {
 }
 
 async function saveSuppliers(list) {
-  suppliersCache = list.map(normalizeSupplierRow)
-  try {
+  const nextSuppliers = list.map(normalizeSupplierRow)
     await ensureDataBucket()
-    const buf = Buffer.from(JSON.stringify(suppliersCache, null, 2), "utf8")
-    await supabase.storage.from(DATA_BUCKET).upload(SUPPLIERS_OBJECT, buf, {
+    const buf = Buffer.from(JSON.stringify(nextSuppliers, null, 2), "utf8")
+    const { error } = await supabase.storage.from(DATA_BUCKET).upload(SUPPLIERS_OBJECT, buf, {
       contentType: "application/json",
       upsert: true,
     })
-  } catch (err) {
-    console.warn("Suppliers storage sync warning:", err.message)
-  }
+    if (error) throw error
+    suppliersCache = nextSuppliers
 }
 
 async function loadMetadataMaps() {
@@ -896,49 +881,12 @@ async function hasOrdersCancelReasonColumn() {
   return ordersCancelReasonColReady
 }
 
-function toTransactionTableStatus(orderStatus) {
-  const normalized = normalizeOrderStatusValue(orderStatus)
-  if (normalized === "Cancelled") return "Cancelled"
-  if (normalized === "Completed") return "Completed"
-  return "Pending"
-}
-
-async function syncOrderStatusToTransactions(orderNumber, orderStatus, cancelReason = "") {
+async function syncOrderStatusToTransactions(orderNumber) {
   try {
-    const txStatus = toTransactionTableStatus(orderStatus)
-    const { data: existingTx } = await supabase
-      .from("transactions")
-      .select("id, product_summary")
-      .eq("invoice_no", orderNumber)
-      .maybeSingle()
-
-    if (!existingTx) return
-
-    const updatePayload = {
-      status: txStatus,
-      updated_at: new Date().toISOString(),
-    }
-
-    if (normalizeOrderStatusValue(orderStatus) === "Cancelled") {
-      const baseSummary = String(existingTx.product_summary || "")
-        .replace(/^\[CANCELLED(?::[^\]]*)?\]\s*/i, "")
-        .trim()
-      const prefix = cancelReason
-        ? `[CANCELLED: ${cancelReason}] `
-        : "[CANCELLED] "
-      updatePayload.product_summary = `${prefix}${baseSummary}`.slice(0, 240)
-    }
-
-    const { error } = await supabase
-      .from("transactions")
-      .update(updatePayload)
-      .eq("id", existingTx.id)
-
-    if (error) {
-      console.error("[syncOrderStatusToTransactions] update error:", error.message)
-    }
+    await transactionSync.syncOrder(orderNumber)
   } catch (err) {
-    console.error("[syncOrderStatusToTransactions] exception:", err?.message || err)
+    // The order is already durable. The periodic reconciliation retries the mirror.
+    console.error(`[transaction-sync] Pending retry for ${orderNumber}:`, err?.message || err)
   }
 }
 
@@ -1724,12 +1672,13 @@ app.post(
       )
       const materialId = String(req.body?.materialId || "").trim()
 
-      const { data: existing } = await supabase
+      const { data: existing, error: readError } = await supabase
         .from("products")
         .select("*")
         .eq("id", id)
         .maybeSingle()
       if (!existing) {
+        if (readError) throw readError
         return res.status(404).json({ error: "Finished product not found." })
       }
       const spec = extractProductSpec(existing)
@@ -1834,30 +1783,34 @@ app.delete(
   async (req, res) => {
     try {
       const id = Number(req.params.id)
-      const { data: existing } = await supabase
+      const { data: existing, error: readError } = await supabase
         .from("products")
         .select("id")
         .eq("id", id)
         .maybeSingle()
+      if (readError) throw readError
       if (!existing) return res.status(404).json({ error: "Product not found." })
 
-      const { count } = await supabase
+      const { count, error: countError } = await supabase
         .from("order_items")
         .select("*", { count: "exact", head: true })
         .eq("product_id", id)
+      if (countError) throw countError
 
       if ((count || 0) > 0) {
-        await supabase
+        const { error } = await supabase
           .from("products")
           .update({ status: "Draft", stock: 0 })
           .eq("id", id)
+        if (error) throw error
         return res.json({
           archived: true,
           message: "Product has historical orders and was archived safely.",
         })
       }
 
-      await supabase.from("products").delete().eq("id", id)
+      const { error } = await supabase.from("products").delete().eq("id", id)
+      if (error) throw error
       res.json({ deleted: true })
     } catch (err) {
       res.status(500).json({ error: err.message || "Could not delete product." })
@@ -2564,29 +2517,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       )
     }
 
-    // Mirror financial fact record into `transactions` table (with 12% tax_rate & org_name)
-    try {
-      await supabase.from("transactions").insert({
-        invoice_no: orderNumber,
-        org_name: orderOrg,
-        customer_name: customer_name.trim(),
-        product_summary: resolvedItems
-          .map((i) => `${i.quantity}x ${i.displayName}`)
-          .join(", ")
-          .slice(0, 240),
-        division: resolvedItems[0]?.product?.category || "Beadwork",
-        tx_date: new Date().toISOString().slice(0, 10),
-        items_count: resolvedItems.reduce((s, i) => s + i.quantity, 0),
-        subtotal,
-        tax_rate: 12,
-        tax_amount: vatAmount,
-        amount: total,
-        payment_method,
-        status: "Pending",
-      })
-    } catch {
-      // non-blocking mirror
-    }
+    await syncOrderStatusToTransactions(orderNumber)
 
     if (save_address && shipping_method !== "Store pickup" && req.body.address_parts) {
       const {
@@ -2840,7 +2771,7 @@ app.patch("/api/orders/:id/delivery", requireAuth, requireAdmin, async (req, res
     const { data: updated, error } = await query.select("*").maybeSingle()
     if (error) throw error
     if (!updated) return res.status(409).json({ error: "This order was updated elsewhere. Refresh and try again." })
-    if (nextStatus !== status) await syncOrderStatusToTransactions(updated.order_number, nextStatus)
+      await syncOrderStatusToTransactions(updated.order_number)
     broadcastLiveStock({ id: `evt-${Date.now()}-delivery`, type: "purchased", message: `Delivery progress updated for ${updated.order_number}: ${stage}`, productIds: [], timestamp: new Date().toISOString() })
     const [order] = await attachOrderItems([updated])
     res.json({ order })
@@ -3375,4 +3306,8 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(
     `MiniLikha API server (Supabase) listening on http://localhost:${PORT}`,
   )
+  const reconcile = () => transactionSync.reconcile().catch(error => console.error("[transaction-sync] Reconciliation failed:", error.message))
+  reconcile()
+  const syncTimer = setInterval(reconcile, 30000)
+  syncTimer.unref()
 })

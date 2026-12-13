@@ -10,3 +10,14 @@ Progress is stored in Supabase `public.orders.admin_notes`, inside the existing
 run `node scripts/backfill-delivery-progress.js`; it preserves existing metadata
 and notes and verifies the saved values. Run delivery tests with
 `node --test server/delivery.test.js`.
+
+Order transactions sync automatically after checkout, cancellation, completion,
+and delivery changes. On startup and every 30 seconds while the API is running,
+the server also reconciles Supabase `orders` and `order_items` into `transactions`
+by invoice number. It repairs missing/outdated mirrors, verifies writes, retries
+failed mirrors on subsequent sweeps, and preserves historical transactions.
+Run `node scripts/reconcile-transactions.js` for a manual repair/verification.
+Products, materials, and suppliers save directly to their Supabase tables;
+successful changes notify open views, with periodic refresh as a fallback.
+Deleting a product with historical orders archives it as Draft to preserve receipts.
+Run sync tests with `node --test server/transaction-sync.test.js`.
