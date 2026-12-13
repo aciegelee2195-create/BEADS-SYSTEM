@@ -1360,6 +1360,15 @@ footer small {
   white-space: nowrap;
 }
 
+/* Customer Cancel Order Reason Modal (z-index above My Purchases z-50 & Receipt z-61) */
+.cancel-order-backdrop {
+  z-index: 70;
+}
+
+.cancel-order-dialog {
+  z-index: 71;
+}
+
 .receipt-modal {
   position: fixed;
   z-index: 61;

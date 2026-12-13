@@ -149,8 +149,22 @@ function Icon({
   )
 }
 
-function statusPillClass(status: OrderStatus) {
-  switch (status) {
+function normalizeStatusLabel(status: string | OrderStatus): OrderStatus {
+  const s = String(status || "").trim().toLowerCase()
+  if (s === "processing") return "Processing"
+  if (s === "shipped") return "Shipped"
+  if (s === "completed") return "Completed"
+  if (s === "cancelled" || s === "canceled") return "Cancelled"
+  return "Pending"
+}
+
+function isOrderCancellable(status: string | OrderStatus): boolean {
+  const normalized = normalizeStatusLabel(status)
+  return normalized === "Pending" || normalized === "Processing"
+}
+
+function statusPillClass(status: string | OrderStatus) {
+  switch (normalizeStatusLabel(status)) {
     case "Completed":
       return "status-pill status-pill-completed"
     case "Processing":
@@ -788,7 +802,9 @@ export function Storefront({
 
   const filteredOrders = useMemo(() => {
     if (orderTab === "All") return myOrders
-    return myOrders.filter((o) => o.order_status === orderTab)
+    return myOrders.filter(
+      (o) => normalizeStatusLabel(o.order_status) === orderTab,
+    )
   }, [myOrders, orderTab])
 
   const ORDERS_PAGE_SIZE = 4
@@ -1768,7 +1784,7 @@ export function Storefront({
                             {order.payment_status})
                           </span>
                           <span className={statusPillClass(order.order_status)}>
-                            {order.order_status}
+                            {normalizeStatusLabel(order.order_status)}
                           </span>
                         </div>
                       </div>
@@ -1828,7 +1844,7 @@ export function Storefront({
                         </p>
                       )}
 
-                      {order.order_status === "Cancelled" &&
+                      {normalizeStatusLabel(order.order_status) === "Cancelled" &&
                         order.cancel_reason && (
                           <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-700">
                             <strong>Cancellation Reason:</strong>{" "}
@@ -1847,12 +1863,11 @@ export function Storefront({
                           </strong>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          {(order.order_status === "Pending" ||
-                            order.order_status === "Processing") && (
+                          {isOrderCancellable(order.order_status) && (
                             <button
                               type="button"
                               onClick={() => openCancelModal(order)}
-                              className="rounded-lg border border-rose-300 bg-rose-50/80 px-3.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
+                              className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-bold text-rose-600 shadow-xs transition hover:bg-rose-100"
                             >
                               Cancel Order
                             </button>
@@ -2373,6 +2388,18 @@ export function Storefront({
               >
                 ← Back
               </button>
+              {user && isOrderCancellable(receipt.order_status) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReceiptOpen(false)
+                    openCancelModal(receipt)
+                  }}
+                  className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-600 shadow-xs transition hover:bg-rose-100"
+                >
+                  Cancel Order
+                </button>
+              )}
               <button
                 className="primary-button"
                 type="button"
@@ -2393,7 +2420,8 @@ export function Storefront({
               </div>
               <div className="mt-2 flex flex-wrap justify-between gap-2 rounded-lg bg-[#fff5fa] px-3 py-2 text-xs">
                 <span>
-                  Order Status: <strong>{receipt.order_status}</strong>
+                  Order Status:{" "}
+                  <strong>{normalizeStatusLabel(receipt.order_status)}</strong>
                 </span>
                 <span>
                   Payment: <strong>{receipt.payment_status}</strong>
@@ -2409,7 +2437,8 @@ export function Storefront({
                   </span>
                 </div>
               )}
-              {receipt.order_status === "Cancelled" && receipt.cancel_reason && (
+              {normalizeStatusLabel(receipt.order_status) === "Cancelled" &&
+                receipt.cancel_reason && (
                 <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   <strong>Cancellation Reason:</strong> {receipt.cancel_reason}
                 </div>
@@ -2501,12 +2530,12 @@ export function Storefront({
       {cancellingOrder && (
         <>
           <button
-            className="cart-backdrop"
+            className="cart-backdrop cancel-order-backdrop"
             aria-label="Close cancel order dialog"
             onClick={() => !submittingCancel && setCancellingOrder(null)}
           />
           <section
-            className="checkout-dialog max-w-md"
+            className="checkout-dialog cancel-order-dialog max-w-md"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cancel-order-title"

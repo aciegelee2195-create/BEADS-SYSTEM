@@ -784,8 +784,18 @@ function parseOrderItemCustomization(rawName) {
   }
 }
 
+function normalizeOrderStatusValue(rawStatus) {
+  const s = String(rawStatus || "").trim().toLowerCase()
+  if (s === "processing") return "Processing"
+  if (s === "shipped") return "Shipped"
+  if (s === "completed") return "Completed"
+  if (s === "cancelled" || s === "canceled") return "Cancelled"
+  return "Pending"
+}
+
 function normalizeOrder(o, items = []) {
   const { cancel_reason, admin_notes, meta } = extractCancelAndNotes(o)
+  const order_status = normalizeOrderStatusValue(o.order_status)
   const subtotal = Number(o.subtotal || 0)
   const shipping_fee = Number(o.shipping_fee || 0)
   const total = Number(o.total || 0)
@@ -803,6 +813,7 @@ function normalizeOrder(o, items = []) {
 
   return {
     ...o,
+    order_status,
     org_name: normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0]),
     cancel_reason,
     admin_notes,
@@ -2565,12 +2576,13 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
     if (!existing || Number(existing.user_id) !== Number(req.user.id)) {
       return res.status(404).json({ error: "Order not found." })
     }
-    if (existing.order_status === "Cancelled") {
+    const currentStatus = normalizeOrderStatusValue(existing.order_status)
+    if (currentStatus === "Cancelled") {
       return res.status(400).json({ error: "This order is already cancelled." })
     }
-    if (!["Pending", "Processing"].includes(existing.order_status)) {
+    if (!["Pending", "Processing"].includes(currentStatus)) {
       return res.status(400).json({
-        error: `Orders that are already ${existing.order_status} cannot be cancelled.`,
+        error: `Orders that are already ${currentStatus} cannot be cancelled.`,
       })
     }
 
@@ -2692,7 +2704,10 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .eq("id", orderId)
       .maybeSingle()
     if (!existing) return res.status(404).json({ error: "Order not found." })
-    if (existing.order_status === "Cancelled") {
+    const existingNormalizedStatus = normalizeOrderStatusValue(
+      existing.order_status,
+    )
+    if (existingNormalizedStatus === "Cancelled") {
       return res.status(400).json({
         error: "Cancelled transactions are locked and cannot be edited.",
       })
@@ -2716,7 +2731,7 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
 
     const nextOrderStatus = validOrderStatuses.includes(order_status)
       ? order_status
-      : existing.order_status
+      : existingNormalizedStatus
     const nextPaymentStatus = validPaymentStatuses.includes(payment_status)
       ? payment_status
       : existing.payment_status
@@ -2729,7 +2744,10 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
     const orderOrg = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
 
     // Restore stock if transitioning into Cancelled from a non-cancelled status
-    if (existing.order_status !== "Cancelled" && nextOrderStatus === "Cancelled") {
+    if (
+      existingNormalizedStatus !== "Cancelled" &&
+      nextOrderStatus === "Cancelled"
+    ) {
       const { data: items } = await supabase
         .from("order_items")
         .select("*")
