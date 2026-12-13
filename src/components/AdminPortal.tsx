@@ -164,6 +164,7 @@ export function AdminPortal({
   const [editNotes, setEditNotes] = useState("")
   const [savingOrder, setSavingOrder] = useState(false)
   const [savingDelivery, setSavingDelivery] = useState<number | null>(null)
+  const [savedDeliveryId, setSavedDeliveryId] = useState<number | null>(null)
 
   // Sales Management filters
   const [salesQuery, setSalesQuery] = useState("")
@@ -461,13 +462,18 @@ export function AdminPortal({
   }
 
   const handleDeliveryChange = async (order: Order, stage: DeliveryProgress) => {
+    setSavedDeliveryId(null)
     setSavingDelivery(order.id)
     try {
       const result = stage === "Cancelled"
         ? await api.updateOrderStatus(order.id, { order_status: "Cancelled" })
         : await api.updateDeliveryProgress(order.id, stage)
       setOrders((previous) => previous.map((item) => item.id === order.id ? result.order : item))
-      if (selectedOrder?.id === order.id) setSelectedOrder(result.order)
+      if (selectedOrder?.id === order.id) {
+        setSelectedOrder(result.order)
+        setEditOrderStatus(result.order.order_status)
+      }
+      setSavedDeliveryId(order.id)
       flash(`Delivery progress saved: ${result.order.delivery_progress}`)
     } catch (error) {
       flash(error instanceof Error ? error.message : "Could not save delivery progress")
@@ -2718,6 +2724,7 @@ export function AdminPortal({
                                 : stage !== "Collected").map((stage) => <option key={stage} value={stage}>{stage}</option>)}
                             </select>
                             {savingDelivery === order.id && <p className="mt-1 text-[10px] text-[#9d5b7f]" role="status">Saving…</p>}
+                            {savingDelivery !== order.id && savedDeliveryId === order.id && <p className="mt-1 text-[10px] text-emerald-700" role="status">Saved to database</p>}
                           </td>
                           <td className="table-cell text-[#9d5b7f]">
                             {new Date(order.placed_at).toLocaleDateString()}

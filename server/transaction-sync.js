@@ -1,3 +1,5 @@
+import { orderStatusForDelivery } from "./delivery.js"
+
 export function orderMetadata(order) {
   const match = /^\[\[META:([\s\S]*?)\]\]/.exec(order.admin_notes || "")
   return match ? JSON.parse(match[1]) : {}
@@ -5,10 +7,8 @@ export function orderMetadata(order) {
 
 export function transactionFromOrder(order, items, existing = {}) {
   const meta = orderMetadata(order)
-  const rawStatus = String(order.order_status || "Pending").toLowerCase()
   const reason = order.cancel_reason || meta.cancel_reason || /\[\[CANCEL_REASON:(.*?)\]\]/.exec(order.admin_notes || "")?.[1] || ""
-  const status = meta.cancelled || reason ? "Cancelled"
-    : ["Pending", "Processing", "Shipped", "Completed", "Cancelled"].find(value => value.toLowerCase() === rawStatus) || "Pending"
+  const status = expectedOrderStatus(order)
   const subtotal = Number(order.subtotal)
   const tax = meta.vat_amount ?? (Number(order.total) - subtotal - Number(order.shipping_fee))
   const summary = items.map(item => `${item.quantity}x ${item.product_name}`).join(", ")
@@ -29,6 +29,16 @@ export function transactionFromOrder(order, items, existing = {}) {
   }
 }
 
+function canonicalStatus(value) {
+  return ["Pending", "Processing", "Shipped", "Completed", "Cancelled"].find(status => status.toLowerCase() === String(value).toLowerCase()) || "Pending"
+}
+
+export function expectedOrderStatus(order) {
+  const meta = orderMetadata(order)
+  if (meta.cancelled || meta.cancel_reason || order.cancel_reason || /\[\[CANCEL_REASON:/.test(order.admin_notes || "")) return "Cancelled"
+  return orderStatusForDelivery(canonicalStatus(order.order_status), meta.delivery_progress)
+}
+
 export function transactionMatches(existing, projection) {
   return Object.entries(projection).every(([key, value]) => typeof value === "number"
     ? Number(existing[key]) === value : existing[key] === value)
@@ -39,9 +49,22 @@ export function createTransactionSync(db, onError = console.error) {
   let sweep = null
 
   async function syncNow(invoice) {
-    const { data: order, error: orderError } = await db.from("orders").select("*").eq("order_number", invoice).maybeSingle()
+    let { data: order, error: orderError } = await db.from("orders").select("*").eq("order_number", invoice).maybeSingle()
     if (orderError) throw orderError
     if (!order) return { skipped: true } // Keep historical transactions if an order was removed.
+    let orderRepaired = false
+    const expectedStatus = expectedOrderStatus(order)
+    if (canonicalStatus(order.order_status) !== expectedStatus) {
+      let update = db.from("orders").update({ order_status: expectedStatus, updated_at: new Date().toISOString() })
+        .eq("id", order.id).eq("order_status", order.order_status)
+      update = order.admin_notes === null ? update.is("admin_notes", null) : update.eq("admin_notes", order.admin_notes)
+      const { data: savedOrder, error } = await update.select("*").maybeSingle()
+      if (error) throw error
+      if (!savedOrder) return { skipped: true } // A newer edit will be checked next sweep.
+      if (canonicalStatus(savedOrder.order_status) !== expectedStatus) throw new Error(`Order status verification failed for ${invoice}`)
+      order = savedOrder
+      orderRepaired = true
+    }
     const { data: items, error: itemsError } = await db.from("order_items").select("*").eq("order_id", order.id).order("id")
     if (itemsError) throw itemsError
     // A checkout may still be inserting its lines. Retry it on the next sweep.
@@ -49,7 +72,7 @@ export function createTransactionSync(db, onError = console.error) {
     const { data: existing, error: readError } = await db.from("transactions").select("*").eq("invoice_no", invoice).maybeSingle()
     if (readError) throw readError
     const projection = transactionFromOrder(order, items, existing || {})
-    if (existing && transactionMatches(existing, projection)) return { unchanged: true }
+    if (existing && transactionMatches(existing, projection)) return orderRepaired ? { updated: true } : { unchanged: true }
     const { data: saved, error } = await db.from("transactions")
       .upsert({ ...projection, updated_at: new Date().toISOString() }, { onConflict: "invoice_no" }).select("*").single()
     if (error) throw error
@@ -86,7 +109,7 @@ export function createTransactionSync(db, onError = console.error) {
             const items = itemResult.data.filter(item => item.order_id === order.id).sort((a, b) => a.id - b.id)
             const existing = txResult.data.find(tx => tx.invoice_no === order.order_number)
             if (!items.length) { result.skipped++; continue }
-            if (existing && transactionMatches(existing, transactionFromOrder(order, items, existing))) {
+            if (canonicalStatus(order.order_status) === expectedOrderStatus(order) && existing && transactionMatches(existing, transactionFromOrder(order, items, existing))) {
               result.unchanged++
               continue
             }

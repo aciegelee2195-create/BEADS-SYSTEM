@@ -2769,9 +2769,15 @@ app.patch("/api/orders/:id/delivery", requireAuth, requireAdmin, async (req, res
     const { data: updated, error } = await query.select("*").maybeSingle()
     if (error) throw error
     if (!updated) return res.status(409).json({ error: "This order was updated elsewhere. Refresh and try again." })
-      await syncOrderStatusToTransactions(updated.order_number)
+    if (normalizeOrderStatusValue(updated.order_status) !== nextStatus) throw new Error("The database did not save the delivery status. Refresh and try again.")
+    await syncOrderStatusToTransactions(updated.order_number)
+    const { data: confirmed, error: confirmError } = await supabase.from("orders").select("*").eq("id", updated.id).single()
+    if (confirmError) throw confirmError
+    if (normalizeOrderStatusValue(confirmed.order_status) !== nextStatus || extractCancelAndNotes(confirmed).meta.delivery_progress !== stage) {
+      return res.status(409).json({ error: "The saved order was changed by another update. Refresh and try again." })
+    }
     broadcastLiveStock({ id: `evt-${Date.now()}-delivery`, type: "purchased", message: `Delivery progress updated for ${updated.order_number}: ${stage}`, productIds: [], timestamp: new Date().toISOString() })
-    const [order] = await attachOrderItems([updated])
+    const [order] = await attachOrderItems([confirmed])
     res.json({ order })
   } catch (err) {
     res.status(500).json({ error: err.message || "Could not save delivery progress." })

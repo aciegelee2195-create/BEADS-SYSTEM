@@ -18,21 +18,28 @@ function fakeDatabase() {
     get writes() { return writes },
     failOnce() { failNext = true },
     from(table) {
-      let predicates = [], payload, single = false, start = 0, end = Infinity
+      let predicates = [], payload, updating = false, single = false, start = 0, end = Infinity
       const query = {
         select() { return query },
         eq(key, value) { predicates.push(row => row[key] === value); return query },
+        is(key, value) { return query.eq(key, value) },
         in(key, values) { predicates.push(row => values.includes(row[key])); return query },
         order() { return query },
         range(a, b) { start = a; end = b; return query },
         maybeSingle() { single = true; return query },
         single() { single = true; return query },
         upsert(value) { payload = value; return query },
+        update(value) { payload = value; updating = true; return query },
         then(resolve, reject) {
           return Promise.resolve().then(() => {
             if (payload) {
               if (failNext) { failNext = false; return { data: null, error: new Error("Database temporarily unavailable") } }
               writes++
+              if (updating) {
+                const row = tables[table].find(row => predicates.every(predicate => predicate(row)))
+                if (row) Object.assign(row, payload)
+                return { data: row ? structuredClone(row) : null, error: null }
+              }
               const existing = tables[table].find(row => row.invoice_no === payload.invoice_no)
               if (existing) Object.assign(existing, payload)
               else tables[table].push({ id: "test-transaction", ...payload })
@@ -108,4 +115,23 @@ test("historical transactions survive source deletion and incomplete checkouts a
 test("database numeric strings compare without unnecessary writes", () => {
   const projection = transactionFromOrder(order, items)
   assert.equal(transactionMatches({ ...projection, amount: "122.00" }, projection), true)
+})
+
+test("delivery completion is saved to both the source order and transaction", async () => {
+  const db = fakeDatabase(), sync = createTransactionSync(db)
+  db.tables.orders[0].order_status = "pending"
+  db.tables.orders[0].admin_notes = '[[META:{"delivery_progress":"Delivered"}]]'
+  await sync.reconcile()
+  assert.equal(db.tables.orders[0].order_status, "Completed")
+  assert.equal(db.tables.transactions[0].status, "Completed")
+  assert.equal((await sync.reconcile()).unchanged, 1)
+})
+
+test("a correct transaction cannot hide an incorrect source order status", async () => {
+  const db = fakeDatabase(), sync = createTransactionSync(db)
+  db.tables.orders[0].admin_notes = '[[META:{"delivery_progress":"Collected"}]]'
+  db.tables.transactions.push(transactionFromOrder(db.tables.orders[0], items))
+  await sync.reconcile()
+  assert.equal(db.tables.orders[0].order_status, "Completed")
+  assert.equal(db.tables.transactions[0].status, "Completed")
 })
