@@ -618,9 +618,16 @@ function extractCancelAndNotes(row) {
   const cleanNotes = cancelMatch
     ? rawNotes.slice(cancelMatch[0].length).trim()
     : rawNotes.trim()
-  const cancelReason = String(row?.cancel_reason || embeddedReason || "").trim()
+  const cancelReason = String(
+    row?.cancel_reason || embeddedReason || meta?.cancel_reason || "",
+  ).trim()
 
-  return { cancel_reason: cancelReason, admin_notes: cleanNotes, meta }
+  return {
+    cancel_reason: cancelReason,
+    admin_notes: cleanNotes,
+    meta,
+    is_cancelled_meta: Boolean(meta?.cancelled || cancelReason),
+  }
 }
 
 function composeStoredAdminNotes(cleanNotes, cancelReason, meta = null) {
@@ -784,7 +791,10 @@ function parseOrderItemCustomization(rawName) {
   }
 }
 
-function normalizeOrderStatusValue(rawStatus) {
+function normalizeOrderStatusValue(rawStatus, cancelInfo = null) {
+  if (cancelInfo?.is_cancelled_meta || cancelInfo?.cancel_reason || cancelInfo?.cancelled) {
+    return "Cancelled"
+  }
   const s = String(rawStatus || "").trim().toLowerCase()
   if (s === "processing") return "Processing"
   if (s === "shipped") return "Shipped"
@@ -794,8 +804,12 @@ function normalizeOrderStatusValue(rawStatus) {
 }
 
 function normalizeOrder(o, items = []) {
-  const { cancel_reason, admin_notes, meta } = extractCancelAndNotes(o)
-  const order_status = normalizeOrderStatusValue(o.order_status)
+  const { cancel_reason, admin_notes, meta, is_cancelled_meta } =
+    extractCancelAndNotes(o)
+  const order_status = normalizeOrderStatusValue(o.order_status, {
+    cancel_reason,
+    is_cancelled_meta,
+  })
   const subtotal = Number(o.subtotal || 0)
   const shipping_fee = Number(o.shipping_fee || 0)
   const total = Number(o.total || 0)
@@ -864,6 +878,64 @@ async function attachOrderItems(orderRows) {
     byOrder.get(item.order_id).push(item)
   }
   return orderRows.map((o) => normalizeOrder(o, byOrder.get(o.id) || []))
+}
+
+let ordersCancelReasonColReady = null
+
+async function hasOrdersCancelReasonColumn() {
+  if (ordersCancelReasonColReady !== null) return ordersCancelReasonColReady
+  const { error } = await supabase
+    .from("orders")
+    .select("cancel_reason")
+    .limit(1)
+  ordersCancelReasonColReady = !error
+  return ordersCancelReasonColReady
+}
+
+function toTransactionTableStatus(orderStatus) {
+  const normalized = normalizeOrderStatusValue(orderStatus)
+  if (normalized === "Cancelled") return "Failed"
+  if (normalized === "Completed") return "Completed"
+  return "Pending"
+}
+
+async function syncOrderStatusToTransactions(orderNumber, orderStatus, cancelReason = "") {
+  try {
+    const txStatus = toTransactionTableStatus(orderStatus)
+    const { data: existingTx } = await supabase
+      .from("transactions")
+      .select("id, product_summary")
+      .eq("invoice_no", orderNumber)
+      .maybeSingle()
+
+    if (!existingTx) return
+
+    const updatePayload = {
+      status: txStatus,
+      updated_at: new Date().toISOString(),
+    }
+
+    if (normalizeOrderStatusValue(orderStatus) === "Cancelled") {
+      const baseSummary = String(existingTx.product_summary || "")
+        .replace(/^\[CANCELLED(?::[^\]]*)?\]\s*/i, "")
+        .trim()
+      const prefix = cancelReason
+        ? `[CANCELLED: ${cancelReason}] `
+        : "[CANCELLED] "
+      updatePayload.product_summary = `${prefix}${baseSummary}`.slice(0, 240)
+    }
+
+    const { error } = await supabase
+      .from("transactions")
+      .update(updatePayload)
+      .eq("id", existingTx.id)
+
+    if (error) {
+      console.error("[syncOrderStatusToTransactions] update error:", error.message)
+    }
+  } catch (err) {
+    console.error("[syncOrderStatusToTransactions] exception:", err?.message || err)
+  }
 }
 
 // Helper: Match & adjust raw material stock when finished items are ordered, cancelled, or crafted
@@ -2585,7 +2657,16 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
     if (!ownsOrder) {
       return res.status(404).json({ error: "Order not found." })
     }
-    const currentStatus = normalizeOrderStatusValue(existing.order_status)
+    const {
+      admin_notes: cleanExistingNotes,
+      meta,
+      cancel_reason: existingCancelReason,
+      is_cancelled_meta,
+    } = extractCancelAndNotes(existing)
+    const currentStatus = normalizeOrderStatusValue(existing.order_status, {
+      cancel_reason: existingCancelReason,
+      is_cancelled_meta,
+    })
     if (currentStatus === "Cancelled") {
       return res.status(400).json({ error: "This order is already cancelled." })
     }
@@ -2595,8 +2676,6 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       })
     }
 
-    const { admin_notes: cleanExistingNotes, meta } =
-      extractCancelAndNotes(existing)
     const orderOrg = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
 
     // Restore finished product stock AND raw material stock
@@ -2632,35 +2711,43 @@ app.post("/api/orders/:id/cancel", requireAuth, async (req, res) => {
       )
     }
 
+    const nextMeta = {
+      ...(meta && typeof meta === "object" ? meta : {}),
+      cancelled: true,
+      cancel_reason: reason,
+      cancelled_at: new Date().toISOString(),
+    }
     const storedNotes = composeStoredAdminNotes(
       cleanExistingNotes,
       reason,
-      meta,
+      nextMeta,
     )
     const nextPaymentStatus =
       existing.payment_status === "Paid" ? "Refunded" : existing.payment_status
 
+    const orderUpdatePayload = {
+      order_status: "Cancelled",
+      payment_status: nextPaymentStatus,
+      admin_notes: storedNotes,
+      updated_at: new Date().toISOString(),
+    }
+    if (await hasOrdersCancelReasonColumn()) {
+      orderUpdatePayload.cancel_reason = reason
+    }
+
     const { data: updated, error } = await supabase
       .from("orders")
-      .update({
-        order_status: "Cancelled",
-        payment_status: nextPaymentStatus,
-        admin_notes: storedNotes,
-        updated_at: new Date().toISOString(),
-      })
+      .update(orderUpdatePayload)
       .eq("id", orderId)
       .select("*")
       .single()
 
     if (error) throw error
-    try {
-      await supabase
-        .from("transactions")
-        .update({ status: "Cancelled", updated_at: new Date().toISOString() })
-        .eq("invoice_no", existing.order_number)
-    } catch {
-      // ignore
-    }
+    await syncOrderStatusToTransactions(
+      existing.order_number,
+      "Cancelled",
+      reason,
+    )
 
     broadcastLiveStock({
       id: `evt-${Date.now()}-cancel`,
@@ -2720,8 +2807,18 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       .eq("id", orderId)
       .maybeSingle()
     if (!existing) return res.status(404).json({ error: "Order not found." })
+    const {
+      cancel_reason: existingCancelReason,
+      admin_notes: existingCleanNotes,
+      meta,
+      is_cancelled_meta,
+    } = extractCancelAndNotes(existing)
     const existingNormalizedStatus = normalizeOrderStatusValue(
       existing.order_status,
+      {
+        cancel_reason: existingCancelReason,
+        is_cancelled_meta,
+      },
     )
     if (existingNormalizedStatus === "Cancelled") {
       return res.status(400).json({
@@ -2752,11 +2849,6 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       ? payment_status
       : existing.payment_status
 
-    const {
-      cancel_reason: existingCancelReason,
-      admin_notes: existingCleanNotes,
-      meta,
-    } = extractCancelAndNotes(existing)
     const orderOrg = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
 
     // Restore stock if transitioning into Cancelled from a non-cancelled status
@@ -2798,40 +2890,52 @@ app.patch("/api/orders/:id/status", requireAuth, requireAdmin, async (req, res) 
       admin_notes !== undefined
         ? String(admin_notes).trim()
         : existingCleanNotes
+    const nextMeta =
+      nextOrderStatus === "Cancelled"
+        ? {
+            ...(meta && typeof meta === "object" ? meta : {}),
+            cancelled: true,
+            cancel_reason: existingCancelReason || "Cancelled by Studio Admin",
+            cancelled_at: new Date().toISOString(),
+          }
+        : meta
+    const finalCancelReason =
+      nextOrderStatus === "Cancelled"
+        ? existingCancelReason || "Cancelled by Studio Admin"
+        : existingCancelReason
     const finalStoredNotes = composeStoredAdminNotes(
       nextCleanNotes,
-      existingCancelReason,
-      meta,
+      finalCancelReason,
+      nextMeta,
     )
+
+    const orderPatchPayload = {
+      order_status: nextOrderStatus,
+      payment_status: nextPaymentStatus,
+      tracking_number:
+        tracking_number !== undefined
+          ? String(tracking_number).trim()
+          : existing.tracking_number,
+      admin_notes: finalStoredNotes,
+      updated_at: new Date().toISOString(),
+    }
+    if (nextOrderStatus === "Cancelled" && (await hasOrdersCancelReasonColumn())) {
+      orderPatchPayload.cancel_reason = finalCancelReason
+    }
 
     const { data: updated, error } = await supabase
       .from("orders")
-      .update({
-        order_status: nextOrderStatus,
-        payment_status: nextPaymentStatus,
-        tracking_number:
-          tracking_number !== undefined
-            ? String(tracking_number).trim()
-            : existing.tracking_number,
-        admin_notes: finalStoredNotes,
-        updated_at: new Date().toISOString(),
-      })
+      .update(orderPatchPayload)
       .eq("id", orderId)
       .select("*")
       .single()
 
     if (error) throw error
-    try {
-      await supabase
-        .from("transactions")
-        .update({
-          status: nextOrderStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("invoice_no", existing.order_number)
-    } catch {
-      // ignore
-    }
+    await syncOrderStatusToTransactions(
+      existing.order_number,
+      nextOrderStatus,
+      finalCancelReason,
+    )
 
     broadcastLiveStock({
       id: `evt-${Date.now()}-status`,
@@ -3044,8 +3148,12 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
 
     const statsByUser = new Map()
     for (const o of orders || []) {
-      const { meta } = extractCancelAndNotes(o)
+      const { meta, cancel_reason, is_cancelled_meta } = extractCancelAndNotes(o)
       const org = normalizeOrgName(meta?.org_name || STUDIO_BRANCHES[0])
+      const resolvedStatus = normalizeOrderStatusValue(o.order_status, {
+        cancel_reason,
+        is_cancelled_meta,
+      })
       const s = statsByUser.get(o.user_id) || {
         order_count: 0,
         total_spent: 0,
@@ -3053,7 +3161,7 @@ app.get("/api/admin/customers", requireAuth, requireAdmin, async (_req, res) => 
         orgCounts: {},
       }
       s.order_count += 1
-      if (o.order_status !== "Cancelled") s.total_spent += Number(o.total)
+      if (resolvedStatus !== "Cancelled") s.total_spent += Number(o.total)
       if (!s.last_order_at || o.placed_at > s.last_order_at) {
         s.last_order_at = o.placed_at
       }

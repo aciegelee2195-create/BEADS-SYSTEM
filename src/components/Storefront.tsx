@@ -2553,7 +2553,7 @@ export function Storefront({
             onClick={() => !submittingCancel && setCancellingOrder(null)}
           />
           <section
-            className="checkout-dialog cancel-order-dialog max-w-md"
+            className="checkout-dialog cancel-order-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cancel-order-title"
@@ -2575,26 +2575,29 @@ export function Storefront({
             </div>
 
             <form onSubmit={handleConfirmCancelOrder}>
-              <p className="mb-3 text-xs text-[#7c385e]">
-                Please select a reason for cancelling. This will immediately
-                notify MiniLikha Admin and restore finished &amp; raw material stock.
+              <p className="mb-2.5 text-xs leading-relaxed text-[#7c385e]">
+                Please select a reason for cancelling. Your cancellation will be
+                saved to the database, MiniLikha Admin will be notified, and
+                finished &amp; raw material stock will be restored.
               </p>
 
               <fieldset className="payment-options">
                 <legend>Reason for Cancellation *</legend>
-                {cancellationReasons.map((reason) => (
-                  <label key={reason}>
-                    <input
-                      type="radio"
-                      name="cancel-reason"
-                      checked={cancelReasonChoice === reason}
-                      onChange={() => setCancelReasonChoice(reason)}
-                    />
-                    <span className="text-xs font-semibold text-[#4a1936]">
-                      {reason}
-                    </span>
-                  </label>
-                ))}
+                <div className="cancel-reason-grid">
+                  {cancellationReasons.map((reason) => (
+                    <label key={reason}>
+                      <input
+                        type="radio"
+                        name="cancel-reason"
+                        checked={cancelReasonChoice === reason}
+                        onChange={() => setCancelReasonChoice(reason)}
+                      />
+                      <span className="text-[11.5px] font-semibold text-[#4a1936]">
+                        {reason}
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
 
               <label htmlFor="cancel-extra-note">
@@ -2604,6 +2607,7 @@ export function Storefront({
               </label>
               <textarea
                 id="cancel-extra-note"
+                rows={2}
                 value={cancelCustomNote}
                 onChange={(e) => setCancelCustomNote(e.target.value)}
                 placeholder="Tell MiniLikha Admin why you need to cancel..."
@@ -2611,26 +2615,28 @@ export function Storefront({
               />
 
               {cancelError && (
-                <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">
+                <p className="mb-2.5 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600">
                   {cancelError}
                 </p>
               )}
 
-              <div className="flex gap-2">
+              <div className="modal-action-row">
                 <button
                   type="button"
                   disabled={submittingCancel}
                   onClick={() => setCancellingOrder(null)}
-                  className="secondary-button mt-0 flex-1 py-3 text-xs"
+                  className="secondary-button px-3 text-xs"
                 >
                   Keep Order
                 </button>
                 <button
                   type="submit"
                   disabled={submittingCancel}
-                  className="flex-1 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-700 disabled:opacity-60"
+                  className="rounded-xl bg-rose-600 px-3 text-xs font-bold text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-700 disabled:opacity-60"
                 >
-                  {submittingCancel ? "Cancelling Order..." : "Confirm Cancel Order"}
+                  {submittingCancel
+                    ? "Cancelling Order..."
+                    : "Confirm Cancel Order"}
                 </button>
               </div>
             </form>
@@ -2647,12 +2653,12 @@ export function Storefront({
             onClick={() => setCancelledOrderConfirm(null)}
           />
           <section
-            className="checkout-dialog cancel-order-dialog max-w-md"
+            className="checkout-dialog cancel-order-dialog overflow-y-auto"
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="cancel-confirmed-title"
           >
-            <div className="p-5 text-center sm:p-6">
+            <div className="overflow-y-auto p-5 text-center sm:p-6">
               <div
                 className="mx-auto flex size-14 items-center justify-center rounded-full border-2 border-emerald-200 bg-emerald-50 text-2xl font-bold text-emerald-600 shadow-sm"
                 aria-hidden="true"
@@ -2708,7 +2714,7 @@ export function Storefront({
                 )}
               </div>
 
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="modal-action-row mt-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -2717,7 +2723,7 @@ export function Storefront({
                     setReceipt(ord)
                     setReceiptOpen(true)
                   }}
-                  className="secondary-button mt-0 flex-1 py-2.5 text-xs"
+                  className="secondary-button px-3 text-xs"
                 >
                   View Cancelled Receipt
                 </button>
@@ -2727,8 +2733,9 @@ export function Storefront({
                     setCancelledOrderConfirm(null)
                     setOrderTab("Cancelled")
                     setOrdersOpen(true)
+                    refreshMyOrders()
                   }}
-                  className="primary-button flex-1 py-2.5 text-xs"
+                  className="primary-button px-3 text-xs"
                 >
                   Done · View Cancelled Tab
                 </button>
