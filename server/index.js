@@ -14,6 +14,7 @@ import {
   listProductBucketImages,
   resolveBucketImageUrl,
   uploadDataUrlToProductBucket,
+  verifyStoredProductImage,
 } from "./storage.js"
 
 if (!isSupabaseConfigured || !supabase) {
@@ -1471,6 +1472,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
       finalImageUrl = getProductBucketPublicUrl("bead-mix.jpg")
     } else {
       finalImageUrl = resolveBucketImageUrl(finalImageUrl)
+      await verifyStoredProductImage(finalImageUrl)
     }
 
     const cleanDescription =
@@ -3254,6 +3256,7 @@ app.post(
       if (!name?.trim() || !email?.trim()) {
         return res.status(400).json({ error: "Name and email are required." })
       }
+      if (String(password).length < 6) return res.status(400).json({ error: "Password must be at least 6 characters." })
       const normalizedEmail = email.trim().toLowerCase()
       const { user: existing } = await findAccountByEmail(normalizedEmail)
       if (existing) {
@@ -3274,6 +3277,7 @@ app.post(
         .select("id, name, email, role, status, avatar, created_at")
         .single()
 
+      if (error?.code === "23505") return res.status(409).json({ error: "Email already exists." })
       if (error) throw error
       res.status(201).json({ user: created })
     } catch (err) {
@@ -3283,6 +3287,41 @@ app.post(
     }
   },
 )
+
+app.patch("/api/admin/users/:id", requireAuth, requireOwnerAdmin, async (req, res) => {
+  try {
+    const table = (await isSplitAccountsReady()) ? "staff" : "users"
+    const { data: existing, error: readError } = await supabase.from(table).select("id, role").eq("id", req.params.id).maybeSingle()
+    if (readError) throw readError
+    if (!existing) return res.status(404).json({ error: "Staff member not found." })
+    if (existing.role !== "staff") return res.status(403).json({ error: "Owner admin accounts cannot be changed here." })
+    const name = String(req.body?.name || "").trim()
+    const email = String(req.body?.email || "").trim().toLowerCase()
+    const status = req.body?.status
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["Active", "Inactive"].includes(status)) return res.status(400).json({ error: "Enter a name, valid email and status." })
+    const account = await findAccountByEmail(email)
+    if (account.user && (account.table !== table || String(account.user.id) !== String(existing.id))) return res.status(409).json({ error: "Email already exists." })
+    const { data, error } = await supabase.from(table).update({ name, email, status }).eq("id", existing.id).eq("role", "staff").select("id, name, email, role, status, avatar, created_at").maybeSingle()
+    if (error?.code === "23505") return res.status(409).json({ error: "Email already exists." })
+    if (error) throw error
+    if (!data) return res.status(409).json({ error: "Staff account changed. Refresh and try again." })
+    res.json({ user: data })
+  } catch (err) { res.status(500).json({ error: err.message || "Failed to update staff." }) }
+})
+
+app.delete("/api/admin/users/:id", requireAuth, requireOwnerAdmin, async (req, res) => {
+  try {
+    const table = (await isSplitAccountsReady()) ? "staff" : "users"
+    const { data: existing, error: readError } = await supabase.from(table).select("id, role").eq("id", req.params.id).maybeSingle()
+    if (readError) throw readError
+    if (!existing) return res.status(404).json({ error: "Staff member not found." })
+    if (existing.role !== "staff" || String(existing.id) === String(req.user.id)) return res.status(403).json({ error: "Owner admin accounts cannot be deleted." })
+    const { data, error } = await supabase.from(table).delete().eq("id", existing.id).eq("role", "staff").select("id").maybeSingle()
+    if (error) throw error
+    if (!data) return res.status(409).json({ error: "Staff account changed. Refresh and try again." })
+    res.json({ deleted: true })
+  } catch (err) { res.status(500).json({ error: err.message || "Failed to delete staff." }) }
+})
 
 async function backfillMissingTrackingNumbers() {
   try {

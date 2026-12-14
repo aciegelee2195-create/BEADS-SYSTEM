@@ -254,6 +254,11 @@ export function AdminPortal({
 
   // User invite modal
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [editingStaff, setEditingStaff] = useState<User | null>(null)
+  const [deletingStaff, setDeletingStaff] = useState<User | null>(null)
+  const [staffError, setStaffError] = useState("")
+  const [savingStaff, setSavingStaff] = useState(false)
+  const [showStaffPassword, setShowStaffPassword] = useState(false)
 
   // Settings profile
   const [profileName, setProfileName] = useState(user.name)
@@ -3941,7 +3946,7 @@ export function AdminPortal({
                 <button
                   type="button"
                   className="primary-button"
-                  onClick={() => setInviteOpen(true)}
+                  onClick={() => { setEditingStaff(null); setStaffError(""); setShowStaffPassword(false); setInviteOpen(true) }}
                 >
                   + Add Staff Member
                 </button>
@@ -3955,6 +3960,7 @@ export function AdminPortal({
                         <th className="table-cell">Email</th>
                         <th className="table-cell">Role &amp; Permissions</th>
                         <th className="table-cell">Status</th>
+                        <th className="table-cell">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#fdf0f7]">
@@ -3975,6 +3981,12 @@ export function AdminPortal({
                             </span>
                           </td>
                           <td className="table-cell">{u.status}</td>
+                          <td className="table-cell">
+                            {u.role === "staff" && <div className="flex gap-2">
+                              <button type="button" onClick={() => { setEditingStaff(u); setStaffError(""); setInviteOpen(true) }} className="rounded-lg bg-[#fde7f3] px-3 py-1.5 font-bold text-[#be185d]">Edit</button>
+                              <button type="button" onClick={() => { setStaffError(""); setDeletingStaff(u) }} className="rounded-lg bg-rose-50 px-3 py-1.5 font-bold text-rose-700">Delete</button>
+                            </div>}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -5450,55 +5462,83 @@ export function AdminPortal({
         >
           <div className="max-h-[90dvh] w-full max-w-[min(94vw,28rem)] overflow-y-auto rounded-2xl border border-white/85 bg-white/88 p-5 shadow-[0_24px_64px_rgba(190,24,93,0.22)] backdrop-blur-2xl sm:p-6">
             <h2 className="text-lg font-bold text-[#4a1936]">
-              Add Studio Staff Account
+              {editingStaff ? "Edit Staff Account" : "Add Studio Staff Account"}
             </h2>
             <form
               className="mt-4 space-y-3"
               onSubmit={async (e) => {
                 e.preventDefault()
                 const form = new FormData(e.currentTarget)
+                setStaffError("")
+                setSavingStaff(true)
                 try {
-                  await api.createAdminUser({
-                    name: String(form.get("name")),
-                    email: String(form.get("email")),
-                    password: String(form.get("password") || "staff123"),
+                  const name = String(form.get("name")).trim()
+                  const email = String(form.get("email")).trim()
+                  if (editingStaff) {
+                    await api.updateStaff(editingStaff.id, { name, email, status: String(form.get("status")) })
+                  } else await api.createAdminUser({
+                    name,
+                    email,
+                    password: String(form.get("password")),
                     role: "staff",
                   })
                   setInviteOpen(false)
                   await loadAll()
-                  flash("Studio staff account created")
+                  flash(editingStaff ? "Staff account updated" : "Studio staff account created")
                 } catch (err) {
+                  setStaffError(err instanceof Error ? err.message : "Could not save staff account")
                   flash(
                     err instanceof Error
                       ? err.message
                       : "Could not add staff account",
                   )
-                }
+                } finally { setSavingStaff(false) }
               }}
             >
               <label className="form-label">
                 Full Name
-                <input name="name" className="form-input" required />
+                <input name="name" className="form-input" defaultValue={editingStaff?.name || ""} required />
               </label>
               <label className="form-label">
                 Email
                 <input
                   name="email"
                   type="email"
+                  defaultValue={editingStaff?.email || ""}
                   className="form-input"
                   required
                 />
               </label>
-              <label className="form-label">
-                Temporary Password
-                <input
-                  name="password"
-                  type="password"
-                  className="form-input"
-                  defaultValue="staff123"
-                  required
-                />
-              </label>
+              {editingStaff ? <label className="form-label">Status<select name="status" className="form-input" defaultValue={editingStaff.status}><option>Active</option><option>Inactive</option></select></label> : <div>
+                <label className="form-label" htmlFor="staff-temporary-password">Temporary Password</label>
+                <div className="relative">
+                  <input
+                    id="staff-temporary-password"
+                    name="password"
+                    type={showStaffPassword ? "text" : "password"}
+                    className="form-input w-full pr-12"
+                    minLength={6}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword((visible) => !visible)}
+                    aria-label={showStaffPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showStaffPassword}
+                    aria-controls="staff-temporary-password"
+                    title={showStaffPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-[#9d5b7f] hover:text-[#be185d] focus-visible:outline-2 focus-visible:outline-[#be185d]"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      {!showStaffPassword && <path d="m3 3 18 18" />}
+                    </svg>
+                  </button>
+                </div>
+              </div>}
+              {staffError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{staffError}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -5507,14 +5547,31 @@ export function AdminPortal({
                 >
                   Cancel
                 </button>
-                <button type="submit" className="primary-button">
-                  Create Staff Account
+                <button type="submit" className="primary-button" disabled={savingStaff}>
+                  {savingStaff ? "Saving…" : editingStaff ? "Save Changes" : "Create Staff Account"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {deletingStaff && isOwnerAdmin && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a1936]/40 p-4" role="dialog" aria-modal="true" aria-labelledby="delete-staff-title">
+        <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+          <h2 id="delete-staff-title" className="text-lg font-bold text-[#4a1936]">Delete staff account?</h2>
+          <p className="mt-2 text-sm text-[#6b274e]">{deletingStaff.name} will no longer be able to sign in.</p>
+          {staffError && <p role="alert" className="mt-2 text-xs text-rose-700">{staffError}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" className="rounded-xl border px-4 py-2 text-xs font-bold" disabled={savingStaff} onClick={() => setDeletingStaff(null)}>Cancel</button>
+            <button type="button" className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white" disabled={savingStaff} onClick={async () => {
+              setSavingStaff(true); setStaffError("")
+              try { await api.deleteStaff(deletingStaff.id); setDeletingStaff(null); await loadAll(); flash("Staff account deleted") }
+              catch (error) { setStaffError(error instanceof Error ? error.message : "Could not delete staff account") }
+              finally { setSavingStaff(false) }
+            }}>{savingStaff ? "Deleting…" : "Delete Staff"}</button>
+          </div>
+        </div>
+      </div>}
 
       {/* Logout Confirmation Modal */}
       {logoutOpen && (

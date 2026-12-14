@@ -339,4 +339,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  updateStaff: (id: number, payload: { name: string; email: string; status: string }) =>
+    request<{ user: User }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+
+  deleteStaff: (id: number) => request<{ deleted: boolean }>(`/api/admin/users/${id}`, { method: "DELETE" }),
 }

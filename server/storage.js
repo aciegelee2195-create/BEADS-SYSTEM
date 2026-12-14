@@ -129,6 +129,26 @@ export function getContentTypeFromFilename(filename) {
   return MIME_BY_EXT[ext] || "image/jpeg"
 }
 
+export function isValidImageBuffer(buffer, mimeType) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false
+  if (mimeType === "image/png") return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  if (mimeType === "image/jpeg" || mimeType === "image/jpg") return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  if (mimeType === "image/gif") return ["GIF87a", "GIF89a"].includes(buffer.subarray(0, 6).toString("ascii"))
+  if (mimeType === "image/webp") return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  return false
+}
+
+export async function verifyStoredProductImage(url) {
+  const base = getProductBucketPublicUrl("")
+  const bucketPrefix = base.slice(0, base.lastIndexOf("/") + 1)
+  if (!String(url).startsWith(bucketPrefix)) throw new Error("Choose a picture from the gallery or upload a new image.")
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+  const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase()
+  if (!response.ok || !isValidImageBuffer(Buffer.from(await response.arrayBuffer()), type)) {
+    throw new Error("The selected picture is unavailable or invalid. Please upload it again.")
+  }
+}
+
 export async function uploadBufferToProductBucket(
   buffer,
   objectPath,
@@ -172,15 +192,14 @@ export async function uploadDataUrlToProductBucket(
       .replace(/^-+|-+$/g, "")
       .slice(0, 40) || "product"
 
-  if (!EXT_BY_MIME[mimeType] || buffer.length === 0 || buffer.length > 8 * 1024 * 1024) {
-    throw new Error("Please select a supported image smaller than 8 MB.")
+  if (!isValidImageBuffer(buffer, mimeType) || buffer.length > 8 * 1024 * 1024) {
+    throw new Error("Please select a valid JPG, PNG, WebP, or GIF image smaller than 8 MB.")
   }
   const objectPath = `${folder}/${crypto.randomUUID()}-${baseSlug}.${ext}`
   const url = await uploadBufferToProductBucket(buffer, objectPath, mimeType)
   const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
-  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) {
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/") || !isValidImageBuffer(Buffer.from(await response.arrayBuffer()), mimeType)) {
     throw new Error("The uploaded image could not be accessed. Please try again.")
   }
-  await response.body?.cancel()
   return url
 }
