@@ -1,3 +1,5 @@
+import { subscribeLiveStream } from "../live-stream.js"
+import { matchesDateRange } from "../report-dates.js"
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import {
   type BucketImage,
@@ -236,6 +238,8 @@ export function AdminPortal({
   // Reports analytics period filter (supports 2023-2026 years!) & table pagination states
   const [reportRange, setReportRange] = useState("all")
   const [reportMonth, setReportMonth] = useState("all")
+  const [reportStart, setReportStart] = useState("")
+  const [reportEnd, setReportEnd] = useState("")
   const [salesPage, setSalesPage] = useState(1)
   const [productsPage, setProductsPage] = useState(1)
   const [materialsPage, setMaterialsPage] = useState(1)
@@ -386,13 +390,13 @@ export function AdminPortal({
     }
     window.addEventListener("focus", onFocus)
 
-    const source = new EventSource(getLiveStreamUrl())
-    source.onopen = () => {
+    const stopLiveStream = subscribeLiveStream(getLiveStreamUrl(), {
+    onOpen: () => {
       apiDownBackoffUntilRef.current = 0
       setLiveConnected(true)
       loadAll(true)
-    }
-    source.onmessage = (msg) => {
+    },
+    onMessage: (msg) => {
       setLiveConnected(true)
       try {
         const parsed = JSON.parse(msg.data)
@@ -421,17 +425,17 @@ export function AdminPortal({
       } catch {
         loadAll(true)
       }
-    }
-    source.onerror = () => {
+    },
+    onError: () => {
       setLiveConnected(false)
-      apiDownBackoffUntilRef.current = Date.now() + 20000
-    }
+    },
+    })
 
     const timer = window.setInterval(() => {
       if (!document.hidden) loadAll(true)
     }, 25000)
     return () => {
-      source.close()
+      stopLiveStream()
       window.removeEventListener("focus", onFocus)
       window.clearInterval(timer)
     }
@@ -941,7 +945,7 @@ export function AdminPortal({
 
   useEffect(() => {
     setReportLedgerPage(1)
-  }, [reportRange, reportMonth, selectedBranch])
+  }, [reportRange, reportMonth, reportStart, reportEnd, selectedBranch])
 
   useEffect(() => {
     setTxHistoryPage(1)
@@ -1051,10 +1055,11 @@ export function AdminPortal({
   const reportOrders = useMemo(() => branchOrders.filter((order) => {
     const date = new Date(order.placed_at)
     if (Number.isNaN(date.getTime())) return false
+    if (reportRange === "custom") return matchesDateRange(order.placed_at, reportStart, reportEnd)
     if (reportRange === "30d") return date.getTime() >= Date.now() - 30 * 24 * 60 * 60 * 1000 && date.getTime() <= Date.now()
     return (reportRange === "all" || String(date.getFullYear()) === reportRange) &&
       (reportMonth === "all" || String(date.getMonth() + 1) === reportMonth)
-  }), [branchOrders, reportRange, reportMonth])
+  }), [branchOrders, reportRange, reportMonth, reportStart, reportEnd])
 
   const paymentBreakdown = useMemo(() => {
     const map: Record<string, { count: number; total: number; vat: number }> = {
@@ -1567,7 +1572,7 @@ export function AdminPortal({
                     : "bg-amber-400"
                 }`}
               />
-              Live Sync
+              {liveConnected ? "Live Sync" : "Live sync reconnecting"}
             </span>
             {notice && (
               <span className="max-w-xs truncate rounded-full bg-[#e5f5ee] px-3 py-1 text-xs font-bold text-[#2f7a5d]">
@@ -3338,25 +3343,32 @@ export function AdminPortal({
                         ? "All Years"
                         : reportRange === "30d"
                           ? "Last 30 Days"
-                          : `Year ${reportRange}`}{reportRange !== "30d" && reportMonth !== "all" ? ` · ${new Date(2000, Number(reportMonth) - 1, 1).toLocaleString("en-US", { month: "long" })}` : ""}
+                          : reportRange === "custom"
+                            ? `${reportStart || "Any start"} to ${reportEnd || "Any end"}`
+                            : `Year ${reportRange}`}{reportRange !== "30d" && reportRange !== "custom" && reportMonth !== "all" ? ` · ${new Date(2000, Number(reportMonth) - 1, 1).toLocaleString("en-US", { month: "long" })}` : ""}
                     </strong>
                   </p>
                 </div>
 
                 <div className="no-print flex flex-wrap items-end gap-3 rounded-xl border border-white/80 bg-white/75 p-2 backdrop-blur-md">
                   <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">Year
-                    <select value={reportRange} onChange={(event) => { setReportRange(event.target.value); if (event.target.value === "30d") setReportMonth("all") }} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e]">
+                    <select value={reportRange} onChange={(event) => { setReportRange(event.target.value); if (["30d", "custom"].includes(event.target.value)) setReportMonth("all") }} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e]">
                       <option value="all">All years</option>
                       {reportYears.map((year) => <option key={year} value={year}>{year}</option>)}
                       <option value="30d">Last 30 days</option>
+                      <option value="custom">Custom dates</option>
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">Month
-                    <select value={reportMonth} disabled={reportRange === "30d"} onChange={(event) => setReportMonth(event.target.value)} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e] disabled:opacity-50">
+                    <select value={reportMonth} disabled={reportRange === "30d" || reportRange === "custom"} onChange={(event) => setReportMonth(event.target.value)} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e] disabled:opacity-50">
                       <option value="all">All months</option>
                       {Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Date(2000, index, 1).toLocaleString("en-US", { month: "long" })}</option>)}
                     </select>
                   </label>
+                  {reportRange === "custom" && <>
+                    <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">From date<input type="date" value={reportStart} max={reportEnd || undefined} onChange={(event) => setReportStart(event.target.value)} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e]" /></label>
+                    <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">To date<input type="date" value={reportEnd} min={reportStart || undefined} onChange={(event) => setReportEnd(event.target.value)} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e]" /></label>
+                  </>}
                 </div>
               </div>
 
@@ -3533,7 +3545,7 @@ export function AdminPortal({
                       <h2 className="text-sm font-bold text-[#4a1936]">
                         {reportRange === "all" && reportMonth === "all"
                           ? "Annual Sales & VAT Growth"
-                          : `Monthly Sales Revenue Trend (${reportRange})`}
+                          : reportRange === "custom" ? "Monthly Sales Revenue Trend (custom dates)" : `Monthly Sales Revenue Trend (${reportRange})`}
                       </h2>
                       <p className="text-[11px] text-[#9d5b7f]">
                         Gross sales &amp; 12% VAT (excluding cancelled orders)

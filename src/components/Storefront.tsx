@@ -1,3 +1,4 @@
+import { subscribeLiveStream } from "../live-stream.js"
 import { PasswordField } from "./PasswordField"
 import { ChangeEvent, FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import {
@@ -381,31 +382,31 @@ export function Storefront({
     }
     window.addEventListener("focus", onFocus)
 
-    const source = new EventSource(getLiveStreamUrl())
-    source.onopen = () => {
+    const stopLiveStream = subscribeLiveStream(getLiveStreamUrl(), {
+    onOpen: () => {
       backoffUntilRef.current = 0
       setLiveConnected(true)
       refreshProducts()
       refreshMyOrdersRef.current()
-    }
-    source.onmessage = (message) => {
+    },
+    onMessage: (message) => {
       setLiveConnected(true)
       refreshProducts()
       try {
         const event = JSON.parse(message.data)
         if (event.type === "stock_update" && event.event?.type !== "buying") refreshMyOrdersRef.current()
       } catch { /* Periodic order refresh remains available if an event is malformed. */ }
-    }
-    source.onerror = () => {
+    },
+    onError: () => {
       setLiveConnected(false)
-      backoffUntilRef.current = Date.now() + 20000
-    }
+    },
+    })
 
     const timer = window.setInterval(() => {
       if (!document.hidden) refreshProducts()
     }, 25000)
     return () => {
-      source.close()
+      stopLiveStream()
       window.removeEventListener("focus", onFocus)
       window.clearInterval(timer)
     }
