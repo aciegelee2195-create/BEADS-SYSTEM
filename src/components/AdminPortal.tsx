@@ -234,9 +234,8 @@ export function AdminPortal({
   const [inventoryQuery, setInventoryQuery] = useState("")
 
   // Reports analytics period filter (supports 2023-2026 years!) & table pagination states
-  const [reportRange, setReportRange] = useState<
-    "all" | "2026" | "2025" | "2024" | "2023" | "30d"
-  >("all")
+  const [reportRange, setReportRange] = useState("all")
+  const [reportMonth, setReportMonth] = useState("all")
   const [salesPage, setSalesPage] = useState(1)
   const [productsPage, setProductsPage] = useState(1)
   const [materialsPage, setMaterialsPage] = useState(1)
@@ -707,7 +706,7 @@ export function AdminPortal({
     const form = new FormData(event.currentTarget)
     const payload: Partial<RawMaterial> & { imageDataUrl?: string; imageFileName?: string } = {
       name: String(form.get("name") || "").trim(),
-      sku: String(form.get("sku") || "").trim(),
+      sku: editingMaterial ? String(form.get("sku") || "").trim() : "",
       category: String(form.get("category") || "Glass"),
       org_name: CANONICAL_ORG,
       supplier: String(form.get("supplier") || ""),
@@ -720,12 +719,15 @@ export function AdminPortal({
     }
     setSavingMaterial(true)
     try {
+      let saved: RawMaterial
       if (editingMaterial) {
-        await api.updateMaterial(editingMaterial.id, payload)
+        const result = await api.updateMaterial(editingMaterial.id, payload)
+        saved = result.material
         flash(`Updated raw material: ${payload.name}`)
       } else {
-        await api.createMaterial(payload)
-        flash(`Added raw material: ${payload.name}`)
+        const result = await api.createMaterial(payload)
+        saved = result.material
+        flash(`Added raw material: ${saved.name} (${saved.sku})`)
       }
       setMaterialModalOpen(false)
       setMaterialImageData("")
@@ -733,6 +735,10 @@ export function AdminPortal({
       setMaterialImageError("")
       setEditingMaterial(null)
       await loadAll()
+      setMaterials((previous) => [saved, ...previous.filter((item) => item.id !== saved.id)])
+      setMaterialQuery("")
+      setMaterialCategoryFilter("All")
+      setMaterialsPage(1)
     } catch (err) {
       setMaterialImageError(err instanceof Error ? err.message : "Failed to save raw material")
       flash(err instanceof Error ? err.message : "Failed to save raw material")
@@ -860,7 +866,7 @@ export function AdminPortal({
           m.name.toLowerCase().includes(q) ||
           m.sku.toLowerCase().includes(q) ||
           m.supplier.toLowerCase().includes(q)),
-    )
+    ).sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""))
   }, [branchMaterials, materialQuery, materialCategoryFilter])
 
   const filteredSuppliers = useMemo(() => {
@@ -935,7 +941,7 @@ export function AdminPortal({
 
   useEffect(() => {
     setReportLedgerPage(1)
-  }, [reportRange, selectedBranch])
+  }, [reportRange, reportMonth, selectedBranch])
 
   useEffect(() => {
     setTxHistoryPage(1)
@@ -1038,18 +1044,17 @@ export function AdminPortal({
     return items.slice(start, start + ADMIN_PAGE_SIZE)
   }
 
-  const reportOrders = useMemo(() => {
-    if (reportRange === "all") return branchOrders
-    if (reportRange === "30d") {
-      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
-      return branchOrders.filter(
-        (o) => new Date(o.placed_at).getTime() >= cutoff,
-      )
-    }
-    return branchOrders.filter(
-      (o) => String(new Date(o.placed_at).getFullYear()) === reportRange,
-    )
-  }, [branchOrders, reportRange])
+  const reportYears = useMemo(() => Array.from(new Set([
+    ...branchOrders.map((order) => new Date(order.placed_at).getFullYear()).filter(Number.isFinite),
+    new Date().getFullYear(),
+  ])).sort((a, b) => b - a), [branchOrders])
+  const reportOrders = useMemo(() => branchOrders.filter((order) => {
+    const date = new Date(order.placed_at)
+    if (Number.isNaN(date.getTime())) return false
+    if (reportRange === "30d") return date.getTime() >= Date.now() - 30 * 24 * 60 * 60 * 1000 && date.getTime() <= Date.now()
+    return (reportRange === "all" || String(date.getFullYear()) === reportRange) &&
+      (reportMonth === "all" || String(date.getMonth() + 1) === reportMonth)
+  }), [branchOrders, reportRange, reportMonth])
 
   const paymentBreakdown = useMemo(() => {
     const map: Record<string, { count: number; total: number; vat: number }> = {
@@ -1103,7 +1108,7 @@ export function AdminPortal({
       string,
       { label: string; revenue: number; vat: number; orders: number }
     >()
-    if (reportRange === "all") {
+    if (reportRange === "all" && reportMonth === "all") {
       for (const y of ["2023", "2024", "2025", "2026"]) {
         seriesMap.set(y, { label: y, revenue: 0, vat: 0, orders: 0 })
       }
@@ -1263,7 +1268,7 @@ export function AdminPortal({
       lowOrOutCount,
       prodSales,
     }
-  }, [reportOrders, reportRange, products, branchProducts, branchMaterials])
+  }, [reportOrders, reportRange, reportMonth, products, branchProducts, branchMaterials])
 
   // ============================================================================
   // 5 Comprehensive Working CSV Exports (Matching Filtered Period & Branch!)
@@ -1271,7 +1276,7 @@ export function AdminPortal({
   const exportSalesVatCsv = () => {
     const dateTag = new Date().toISOString().slice(0, 10)
     triggerCsvDownload(
-      `minilikha-sales-vat-${reportRange}-${dateTag}.csv`,
+      `minilikha-sales-vat-${reportRange}-${reportMonth}-${dateTag}.csv`,
       [
         "Order Number",
         "Placed Date",
@@ -1748,6 +1753,7 @@ export function AdminPortal({
                             setReportRange(
                               yr.year as "2023" | "2024" | "2025" | "2026",
                             )
+                            setReportMonth("all")
                             setActive("Reports")
                           }}
                           className="flex h-full flex-col items-center justify-end gap-1.5 text-center transition hover:scale-[1.02]"
@@ -3330,38 +3336,28 @@ export function AdminPortal({
                     Period:{" "}
                     <strong>
                       {reportRange === "all"
-                        ? "All Years (2023–2026)"
+                        ? "All Years"
                         : reportRange === "30d"
                           ? "Last 30 Days"
-                          : `Year ${reportRange}`}
+                          : `Year ${reportRange}`}{reportRange !== "30d" && reportMonth !== "all" ? ` · ${new Date(2000, Number(reportMonth) - 1, 1).toLocaleString("en-US", { month: "long" })}` : ""}
                     </strong>
                   </p>
                 </div>
 
-                <div className="no-print flex flex-wrap items-center gap-1.5 rounded-xl border border-white/80 bg-white/75 p-1 backdrop-blur-md">
-                  {(
-                    [
-                      ["all", "All (2023–2026)"],
-                      ["2026", "2026"],
-                      ["2025", "2025"],
-                      ["2024", "2024"],
-                      ["2023", "2023"],
-                      ["30d", "Last 30d"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setReportRange(key)}
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                        reportRange === key
-                          ? "bg-[#ec4899] text-white shadow-sm"
-                          : "text-[#6b274e] hover:bg-[#fde7f3]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div className="no-print flex flex-wrap items-end gap-3 rounded-xl border border-white/80 bg-white/75 p-2 backdrop-blur-md">
+                  <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">Year
+                    <select value={reportRange} onChange={(event) => { setReportRange(event.target.value); if (event.target.value === "30d") setReportMonth("all") }} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e]">
+                      <option value="all">All years</option>
+                      {reportYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                      <option value="30d">Last 30 days</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-[11px] font-bold text-[#6b274e]">Month
+                    <select value={reportMonth} disabled={reportRange === "30d"} onChange={(event) => setReportMonth(event.target.value)} className="rounded-lg border border-[#f5bfd8] bg-white px-3 py-2 text-xs text-[#6b274e] disabled:opacity-50">
+                      <option value="all">All months</option>
+                      {Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Date(2000, index, 1).toLocaleString("en-US", { month: "long" })}</option>)}
+                    </select>
+                  </label>
                 </div>
               </div>
 
@@ -3536,8 +3532,8 @@ export function AdminPortal({
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
                     <div>
                       <h2 className="text-sm font-bold text-[#4a1936]">
-                        {reportRange === "all"
-                          ? "Annual Sales & VAT Growth (2023–2026)"
+                        {reportRange === "all" && reportMonth === "all"
+                          ? "Annual Sales & VAT Growth"
                           : `Monthly Sales Revenue Trend (${reportRange})`}
                       </h2>
                       <p className="text-[11px] text-[#9d5b7f]">
@@ -4999,12 +4995,7 @@ export function AdminPortal({
                 </label>
                 <label className="form-label">
                   Material SKU
-                  <input
-                    name="sku"
-                    className="form-input"
-                    defaultValue={editingMaterial?.sku || ""}
-                    placeholder="MAT-113"
-                  />
+                  {editingMaterial ? <input name="sku" className="form-input" defaultValue={editingMaterial.sku} required /> : <input className="form-input" value="Assigned automatically" readOnly />}
                 </label>
               </div>
               <div>

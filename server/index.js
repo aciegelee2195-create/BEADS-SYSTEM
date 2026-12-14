@@ -1834,7 +1834,7 @@ app.post("/api/materials", requireAuth, requireAdmin, async (req, res) => {
           ? "Low Stock"
           : "Sufficient"
 
-    const finalMatSku = sku?.trim() || `MAT-${Date.now().toString().slice(-4)}`
+    const finalMatSku = sku?.trim() || `MAT-${crypto.randomUUID().toUpperCase()}`
     const { data: duplicate, error: duplicateError } = await supabase.from("materials").select("id").eq("sku", finalMatSku).maybeSingle()
     if (duplicateError) throw duplicateError
     if (duplicate) return res.status(409).json({ error: `SKU ${finalMatSku} is already in use. Enter a different SKU.` })
