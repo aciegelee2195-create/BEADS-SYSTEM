@@ -1998,7 +1998,7 @@ export function Storefront({
 
                 <fieldset className="payment-options">
                   <legend>Shipping option</legend>
-                  {(Object.keys(shippingOptions) as ShippingMethod[]).map(
+                  {(Object.keys(shippingOptions) as ShippingMethod[]).filter((method) => method !== "Store pickup").map(
                     (method) => (
                       <label key={method}>
                         <input

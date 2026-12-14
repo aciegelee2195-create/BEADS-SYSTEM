@@ -2310,7 +2310,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         .status(400)
         .json({ error: "Customer name and phone number are required." })
     }
-    if (!(shipping_method in SHIPPING_FEES)) {
+    if (!(shipping_method in SHIPPING_FEES) || shipping_method === "Store pickup") {
       return res.status(400).json({ error: "Invalid shipping method." })
     }
     if (!["GCash", "Cash on delivery", "Bank transfer"].includes(payment_method)) {
