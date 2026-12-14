@@ -21,3 +21,5 @@ Products, materials, and suppliers save directly to their Supabase tables;
 successful changes notify open views, with periodic refresh as a fallback.
 Deleting a product with historical orders archives it as Draft to preserve receipts.
 Run sync tests with `node --test server/transaction-sync.test.js`.
+
+Customer address choices use a bundled snapshot of the [Philippine Standard Geographic Code API](https://psgc.gitlab.io/api/) downloaded December 2026. Update the snapshot when geographic classifications change. Metro Manila and independent cities are presented as province-level choices for delivery addresses.

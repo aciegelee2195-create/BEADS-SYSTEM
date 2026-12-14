@@ -1,5 +1,5 @@
 import { PasswordField } from "./PasswordField"
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
+import { ChangeEvent, FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import {
   DEFAULT_PRODUCT_IMAGE,
   HERO_BUCKET_IMAGE,
@@ -22,6 +22,8 @@ import {
   type ShippingMethod,
   type User,
 } from "../types"
+
+const PhilippineAddressFields = lazy(() => import("./PhilippineAddressFields"))
 
 type CartLine = {
   key: string
@@ -243,6 +245,7 @@ export function Storefront({
     ...readStored(checkoutStorageKey(user), { details: {} }).details,
   }))
   const [profileOpen, setProfileOpen] = useState(false)
+  const [profilePhoto, setProfilePhoto] = useState("")
   const [savingProfile, setSavingProfile] = useState(false)
 
   const [receipt, setReceipt] = useState<Order | null>(null)
@@ -1640,7 +1643,7 @@ export function Storefront({
             </div>
             <div className="account-content">
               <div className="account-avatar" aria-hidden="true">
-                {initials}
+                {user?.avatar ? <img src={user.avatar} alt="" className="h-full w-full rounded-full object-cover" /> : initials}
               </div>
               <h3>{user ? user.name : "Guest Shopper"}</h3>
               <p>
@@ -1697,6 +1700,7 @@ export function Storefront({
                     type="button"
                     onClick={() => {
                       setAccountOpen(false)
+                      setProfilePhoto("")
                       setProfileOpen(true)
                     }}
                   >
@@ -3090,6 +3094,17 @@ export function Storefront({
                 setSavingProfile(true)
                 const form = new FormData(e.currentTarget)
                 try {
+                  const photo = form.get("profile_photo")
+                  let avatarDataUrl: string | undefined
+                  if (photo instanceof File && photo.size) {
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) || photo.size > 2 * 1024 * 1024) throw new Error("Choose a JPG, PNG or WebP image up to 2 MB.")
+                    avatarDataUrl = await new Promise<string>((resolve, reject) => {
+                      const reader = new FileReader()
+                      reader.onload = () => resolve(String(reader.result))
+                      reader.onerror = () => reject(new Error("Could not read the picture. Please try again."))
+                      reader.readAsDataURL(photo)
+                    })
+                  }
                   const res = await api.updateProfile({
                     name: String(form.get("name") || ""),
                     phone: String(form.get("phone") || ""),
@@ -3101,9 +3116,13 @@ export function Storefront({
                     landmark: String(form.get("landmark") || ""),
                     id_type: String(form.get("id_type") || ""),
                     id_number: String(form.get("id_number") || ""),
+                    avatarDataUrl,
+                    avatarFileName: photo instanceof File && photo.size ? photo.name : undefined,
                   })
                   const token = getStoredToken("customer")
                   onAuthSuccess(res.user, token)
+                  setCheckoutDetails((previous) => ({ ...previous, street: res.user.street, barangay: res.user.barangay, city: res.user.city, province: res.user.province, postal_code: res.user.postal_code }))
+                  setProfilePhoto("")
                   setProfileOpen(false)
                   showToast("Profile & shipping credentials updated!")
                 } catch (err) {
@@ -3117,6 +3136,18 @@ export function Storefront({
                 }
               }}
             >
+              <div className="flex items-center gap-3">
+                {profilePhoto || user.avatar ? <img src={profilePhoto || user.avatar} alt="Profile preview" className="h-16 w-16 rounded-full object-cover" /> : <div className="account-avatar" aria-hidden="true">{initials}</div>}
+                <div className="min-w-0 flex-1"><label htmlFor="prof-photo">Profile picture</label><input id="prof-photo" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { showToast("Choose a JPG, PNG or WebP image up to 2 MB."); event.target.value = ""; setProfilePhoto(""); return }
+                  const reader = new FileReader()
+                  reader.onload = () => { setProfilePhoto(String(reader.result)) }
+                  reader.onerror = () => showToast("Could not read the picture. Please try again.")
+                  reader.readAsDataURL(file)
+                }} /></div>
+              </div>
               <div className="checkout-field-row">
                 <div>
                   <label htmlFor="prof-name">Full Name</label>
@@ -3143,30 +3174,7 @@ export function Storefront({
                 name="street"
                 defaultValue={user.street}
               />
-              <label htmlFor="prof-barangay">Barangay</label>
-              <input
-                id="prof-barangay"
-                name="barangay"
-                defaultValue={user.barangay}
-              />
-              <div className="checkout-field-row">
-                <div>
-                  <label htmlFor="prof-city">City</label>
-                  <input
-                    id="prof-city"
-                    name="city"
-                    defaultValue={user.city}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="prof-province">Province</label>
-                  <input
-                    id="prof-province"
-                    name="province"
-                    defaultValue={user.province}
-                  />
-                </div>
-              </div>
+              <Suspense fallback={<><p>Loading Philippine locations?</p><input type="hidden" name="province" value={user.province} /><input type="hidden" name="city" value={user.city} /><input type="hidden" name="barangay" value={user.barangay} /></>}><PhilippineAddressFields province={user.province} city={user.city} barangay={user.barangay} /></Suspense>
               <div className="checkout-field-row">
                 <div>
                   <label htmlFor="prof-postal">Postal Code</label>
