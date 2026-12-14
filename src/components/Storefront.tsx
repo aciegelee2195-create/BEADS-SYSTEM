@@ -9,7 +9,8 @@ import {
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
 import { DeliveryProgress } from "./DeliveryProgress"
-import { calculateOrderPricing, SHIPPING_BY_AREA, type ShippingArea } from "../pricing.js"
+import { allocateItemTotals, calculateOrderPricing, SHIPPING_BY_AREA, type ShippingArea } from "../pricing.js"
+import { BAG_STORAGE_KEY, readSavedBag, saveBag } from "../bag-storage.js"
 import {
   CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
@@ -30,7 +31,13 @@ type CartLine = {
   priceDelta: number
   sizeChoice: string
   colorNote: string
+  snapshot?: Product
 }
+
+function readStored<T>(key: string, fallback: T): T {
+  try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback }
+}
+function checkoutStorageKey(user: User | null) { return `minilikha_checkout_v1_${user?.id ?? "guest"}` }
 
 const shippingOptions: Record<
   Exclude<ShippingMethod, "Store pickup">,
@@ -201,10 +208,8 @@ export function Storefront({
   const [showSearch, setShowSearch] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
-  const [checkoutStep, setCheckoutStep] = useState<"details" | "review">(
-    "details",
-  )
+  const [checkoutOpen, setCheckoutOpen] = useState(() => readStored(checkoutStorageKey(user), { open: false }).open === true)
+  const [checkoutStep, setCheckoutStep] = useState<"details" | "review">(() => readStored(checkoutStorageKey(user), { step: "details" }).step === "review" ? "review" : "details")
   const [submittingOrder, setSubmittingOrder] = useState(false)
   const [checkoutError, setCheckoutError] = useState("")
 
@@ -220,7 +225,7 @@ export function Storefront({
   const [customCharmText, setCustomCharmText] = useState<string>("")
   const [customQty, setCustomQty] = useState<number>(1)
 
-  const [checkoutDetails, setCheckoutDetails] = useState({
+  const [checkoutDetails, setCheckoutDetails] = useState(() => ({
     name: user?.name || "",
     street: user?.street || "",
     barangay: user?.barangay || "",
@@ -236,12 +241,16 @@ export function Storefront({
     paymentProof: "",
     shipping: "SPX Express" as Exclude<ShippingMethod, "Store pickup">,
     shippingArea: "" as ShippingArea | "",
-  })
+    ...readStored(checkoutStorageKey(user), { details: {} }).details,
+  }))
   const [profileOpen, setProfileOpen] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
 
   const [receipt, setReceipt] = useState<Order | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
+  const [receiptRestoreId, setReceiptRestoreId] = useState(() => {
+    try { return user ? sessionStorage.getItem(`minilikha_receipt_${user.id}`) : null } catch { return null }
+  })
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null)
   const [cancelledOrderConfirm, setCancelledOrderConfirm] =
     useState<Order | null>(null)
@@ -252,7 +261,13 @@ export function Storefront({
   const [submittingCancel, setSubmittingCancel] = useState(false)
   const [cancelError, setCancelError] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
-  const [cartLines, setCartLines] = useState<CartLine[]>([])
+  const [cartLines, setCartLines] = useState<CartLine[]>(() => {
+    try { return readSavedBag<CartLine>(localStorage) } catch { return [] }
+  })
+  const [bagSaveError, setBagSaveError] = useState("")
+  const [checkoutSaveError, setCheckoutSaveError] = useState("")
+  const draftSaveError = bagSaveError || checkoutSaveError
+  const [pendingOrder, setPendingOrder] = useState(() => readStored(checkoutStorageKey(user), { pending: false }).pending === true)
   const [liveConnected, setLiveConnected] = useState(false)
   const [buyerSessionId] = useState(() => {
     const existing = sessionStorage.getItem("minilikha_buyer_session")
@@ -262,6 +277,16 @@ export function Storefront({
     return created
   })
   const [toast, setToast] = useState("")
+
+  useEffect(() => {
+    try { saveBag(localStorage, cartLines); setBagSaveError("") }
+    catch { setBagSaveError("Your browser could not save your bag. Check browser storage before refreshing.") }
+  }, [cartLines])
+
+  useEffect(() => {
+    try { localStorage.setItem(checkoutStorageKey(user), JSON.stringify({ details: checkoutDetails, open: checkoutOpen, step: checkoutStep, pending: pendingOrder })); setCheckoutSaveError("") }
+    catch { setCheckoutSaveError("Your browser could not save checkout details. Check browser storage before refreshing.") }
+  }, [checkoutDetails, checkoutOpen, checkoutStep, pendingOrder, user?.id])
 
   // Inline auth modal when a guest tries to checkout or view orders
   const [authModalOpen, setAuthModalOpen] = useState(false)
@@ -308,43 +333,6 @@ export function Storefront({
       const activeList = data.products.filter((p) => p.status !== "Draft")
       setProducts(activeList)
 
-      // Clamp any in-bag customized items if live stock dropped while customer is shopping
-      setCartLines((prevLines) => {
-        if (!prevLines.length) return prevLines
-        let changed = false
-        let alertMsg = ""
-        const usedByProd: Record<number, number> = {}
-        const nextLines: CartLine[] = []
-
-        for (const line of prevLines) {
-          const prod = activeList.find((p) => p.id === line.productId)
-          if (!prod || prod.stock <= 0) {
-            changed = true
-            if (prod) alertMsg = `${prod.name} just sold out!`
-            continue
-          }
-          const alreadyAllocated = usedByProd[prod.id] || 0
-          const maxLeft = Math.max(0, prod.stock - alreadyAllocated)
-          if (maxLeft <= 0) {
-            changed = true
-            alertMsg = `Live stock update: only ${prod.stock} left for ${prod.name}`
-            continue
-          }
-          if (line.quantity > maxLeft) {
-            changed = true
-            alertMsg = `Live stock update: only ${prod.stock} left for ${prod.name}`
-            usedByProd[prod.id] = alreadyAllocated + maxLeft
-            nextLines.push({ ...line, quantity: maxLeft })
-          } else {
-            usedByProd[prod.id] = alreadyAllocated + line.quantity
-            nextLines.push(line)
-          }
-        }
-        if (changed && alertMsg) {
-          window.setTimeout(() => showToast(alertMsg), 0)
-        }
-        return changed ? nextLines : prevLines
-      })
     } catch {
       backoffUntilRef.current = Date.now() + 20000
     } finally {
@@ -361,11 +349,24 @@ export function Storefront({
     try {
       const data = await api.getMyOrders()
       setMyOrders(data.orders)
+      if (receiptRestoreId) {
+        const restored = data.orders.find((order) => String(order.id) === receiptRestoreId)
+        if (restored) { setReceipt(restored); setReceiptOpen(true); setReceiptRestoreId(null) }
+      }
       setReceipt((previous) => previous ? data.orders.find((order) => order.id === previous.id) || previous : previous)
     } catch {
       // ignore
     }
   }
+
+  useEffect(() => {
+    if (!user || !receipt) return
+    try {
+      const key = `minilikha_receipt_${user.id}`
+      if (receiptOpen) sessionStorage.setItem(key, String(receipt.id))
+      else sessionStorage.removeItem(key)
+    } catch { /* Order history remains available from the database. */ }
+  }, [user?.id, receipt?.id, receiptOpen])
 
   const refreshMyOrdersRef = useRef(refreshMyOrders)
   refreshMyOrdersRef.current = refreshMyOrders
@@ -517,14 +518,16 @@ export function Storefront({
     () =>
       cartLines
         .map((line) => {
-          const product = productById.get(line.productId)
+          const currentProduct = productById.get(line.productId)
+          const product = currentProduct || line.snapshot
           if (!product) return null
-          const unitPrice = +(product.price + line.priceDelta).toFixed(2)
+          const material = CUSTOM_MATERIAL_OPTIONS.find((option) => option.name === line.materialChoice)
+          const unitPrice = +(product.price + (material?.priceDelta ?? 0)).toFixed(2)
           const lineTotal = +(unitPrice * line.quantity).toFixed(2)
-          return { ...line, product, unitPrice, lineTotal }
+          return { ...line, product, unitPrice, lineTotal, unavailable: !currentProduct || currentProduct.stock < (cartQtyByProduct[line.productId] || 0) }
         })
         .filter((x): x is NonNullable<typeof x> => Boolean(x)),
-    [cartLines, productById],
+    [cartLines, productById, cartQtyByProduct],
   )
 
   const itemCount = resolvedCartLines.reduce(
@@ -534,7 +537,8 @@ export function Storefront({
   const subtotal = +resolvedCartLines
     .reduce((sum, line) => sum + line.lineTotal, 0)
     .toFixed(2)
-  const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
+  const vatAmount = calculateOrderPricing(subtotal, "Luzon").vat
+  const cartItemTotals = allocateItemTotals(resolvedCartLines.map((line) => line.lineTotal), vatAmount)
   const pricing = checkoutDetails.shippingArea ? calculateOrderPricing(subtotal, checkoutDetails.shippingArea) : null
   const discountAmount = (pricing || calculateOrderPricing(subtotal, "Luzon")).discount
   const shippingFee = pricing?.shipping ?? 0
@@ -600,6 +604,7 @@ export function Storefront({
           priceDelta: matObj.priceDelta,
           sizeChoice: selectedSize,
           colorNote: finalColorNote,
+          snapshot: customizingProduct,
         },
       ]
     })
@@ -659,9 +664,22 @@ export function Storefront({
       return
     }
     if (!checkoutDetails.shippingArea) { setCheckoutError("Select Luzon, Visayas, or Mindanao for your delivery address."); return }
+    if (pendingOrder) { setCheckoutError("Check My Orders before placing another order. Your previous submission may have succeeded."); return }
+    if (loadingProducts || resolvedCartLines.length !== cartLines.length || resolvedCartLines.some((line) => line.unavailable)) { setCheckoutError("Some items are unavailable or have insufficient stock. Update your bag before ordering."); return }
     setSubmittingOrder(true)
     setCheckoutError("")
     try {
+      const latest = await api.getProducts()
+      const latestById = new Map(latest.products.map((product) => [product.id, product]))
+      const changed = resolvedCartLines.some((line) => {
+        const product = latestById.get(line.productId)
+        return !product || product.status === "Draft" || product.stock < (cartQtyByProduct[line.productId] || 0) || product.price !== line.product.price
+      })
+      if (changed) { setProducts(latest.products.filter((product) => product.status !== "Draft")); setCheckoutError("Prices or availability changed. Review your bag before placing the order."); return }
+      try {
+        localStorage.setItem(checkoutStorageKey(user), JSON.stringify({ details: checkoutDetails, open: true, step: "review", pending: true }))
+      } catch { setCheckoutError("Checkout could not be saved in this browser. Free storage space and try again."); return }
+      setPendingOrder(true)
       const shippingAddress = isPickup
         ? "MiniLikha Studio Pickup"
         : [
@@ -708,6 +726,10 @@ export function Storefront({
         payment_proof: checkoutDetails.paymentProof,
       })
 
+      try { sessionStorage.setItem(`minilikha_receipt_${user.id}`, String(order.id)) } catch { /* The order is still saved in My Orders. */ }
+      localStorage.removeItem(BAG_STORAGE_KEY)
+      localStorage.removeItem(checkoutStorageKey(user))
+      setPendingOrder(false)
       setReceipt(order)
       setReceiptOpen(true)
       setCartLines([])
@@ -1449,6 +1471,7 @@ export function Storefront({
                 </button>
                 <p className="eyebrow">Your customized picks</p>
                 <h2>Shopping bag</h2>
+              {pendingOrder && <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">A previous order submission may have succeeded. Check My Orders before trying again.</p>}
               </div>
               <button
                 className="icon-button"
@@ -1471,7 +1494,7 @@ export function Storefront({
             {resolvedCartLines.length ? (
               <>
                 <div className="cart-items">
-                  {resolvedCartLines.map((line) => {
+                  {resolvedCartLines.map((line, lineIndex) => {
                     const totalProdInBag =
                       cartQtyByProduct[line.productId] || line.quantity
                     const remainingAfterBag = Math.max(
@@ -1491,6 +1514,7 @@ export function Storefront({
                         />
                         <div>
                           <h3>{line.product.name}</h3>
+                          {line.unavailable && <p className="text-rose-700" role="status">Unavailable or insufficient stock. Adjust or remove this item before ordering.</p>}
                           <p className="text-[11px] font-bold text-[#be185d]">
                             Material: {line.materialChoice}
                           </p>
@@ -1498,7 +1522,7 @@ export function Storefront({
                             {line.sizeChoice} · {line.colorNote}
                           </p>
                           <p>
-                            ₱{(line.unitPrice * (1 + VAT_RATE)).toFixed(2)} ·{" "}
+                            {line.quantity} item(s) ·{" "}
                             <span className="font-semibold text-[#be185d]">
                               {remainingAfterBag} left after bag
                             </span>
@@ -1522,12 +1546,13 @@ export function Storefront({
                             </button>
                           </div>
                         </div>
-                        <strong>₱{(line.lineTotal * (1 + VAT_RATE)).toFixed(2)}</strong>
+                        <strong>₱{cartItemTotals[lineIndex].toFixed(2)}</strong>
                       </div>
                     )
                   })}
                 </div>
                 <div className="cart-summary">
+                  {draftSaveError && <p role="alert" className="text-rose-700">{draftSaveError}</p>}
                   <div>
                     <span>Items</span>
                     <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
@@ -1538,9 +1563,15 @@ export function Storefront({
                     <strong>₱{(subtotal + vatAmount - discountAmount).toFixed(2)}</strong>
                   </div>
                   <p>Shipping is calculated by delivery area at checkout. Orders of ₱1,000 or more receive 5% off items.</p>
+                  {pendingOrder && <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                    <p>Check My Orders to avoid placing a duplicate. If your order was placed, remove these items from your bag.</p>
+                    <button type="button" className="font-bold underline" onClick={() => { setCartOpen(false); setOrdersOpen(true); refreshMyOrders() }}>Check My Orders</button>
+                    <button type="button" className="block font-bold underline" onClick={() => { setPendingOrder(false); setCheckoutError("") }}>I checked My Orders; allow another attempt</button>
+                  </div>}
                   <button
                     className="primary-button"
                     type="button"
+                    disabled={loadingProducts || resolvedCartLines.length !== cartLines.length || resolvedCartLines.some((line) => line.unavailable)}
                     onClick={() => {
                       setCartOpen(false)
                       if (!user) {
@@ -1805,7 +1836,7 @@ export function Storefront({
                       </div>
 
                       <div className="mt-3 space-y-2">
-                        {order.items.map((item) => (
+                        {order.items.map((item, itemIndex) => (
                           <div
                             key={item.id}
                             className="flex items-center justify-between gap-3 text-sm"
@@ -1839,12 +1870,12 @@ export function Storefront({
                                   </p>
                                 )}
                                 <p className="text-xs text-[#9d5b7f]">
-                                  ₱{(item.unit_price * (1 + (order.subtotal ? order.vat_amount / order.subtotal : 0))).toFixed(2)} × {item.quantity}
+                                  Quantity: {item.quantity}
                                 </p>
                               </div>
                             </div>
                             <strong className="text-[#4a1936]">
-                              ₱{(item.line_total * (1 + (order.subtotal ? order.vat_amount / order.subtotal : 0))).toFixed(2)}
+                              ₱{allocateItemTotals(order.items.map((entry) => entry.line_total), order.vat_amount)[itemIndex].toFixed(2)}
                             </strong>
                           </div>
                         ))}
@@ -1978,10 +2009,17 @@ export function Storefront({
                 <Icon name="close" />
               </button>
             </div>
+            {draftSaveError && <p role="alert" className="mx-4 mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{draftSaveError}</p>}
+            {pendingOrder && <div role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+              <p>Your previous submission may have succeeded. Check My Orders before trying again to avoid a duplicate.</p>
+              <button type="button" className="mt-2 font-bold underline" onClick={() => { setCheckoutOpen(false); setOrdersOpen(true); refreshMyOrders() }}>Check My Orders</button>
+              <button type="button" className="ml-3 mt-2 font-bold underline" onClick={() => { setPendingOrder(false); setCheckoutError("") }}>I checked My Orders; allow another attempt</button>
+            </div>}
             {checkoutStep === "details" ? (
               <form
                 onSubmit={(event) => {
                   event.preventDefault()
+                  if (pendingOrder) { setCheckoutError("Check My Orders before placing another order."); return }
                   setCheckoutError("")
                   setCheckoutStep("review")
                 }}
@@ -2300,7 +2338,7 @@ export function Storefront({
               <div className="checkout-review">
                 <div className="review-section">
                   <h3>Customized Items</h3>
-                  {resolvedCartLines.map((line) => (
+                  {resolvedCartLines.map((line, lineIndex) => (
                     <div className="review-item" key={line.key}>
                       <span>
                         <strong>{line.product.name}</strong> × {line.quantity}
@@ -2309,7 +2347,7 @@ export function Storefront({
                           {line.colorNote}
                         </small>
                       </span>
-                      <strong>₱{(line.lineTotal * (1 + VAT_RATE)).toFixed(2)}</strong>
+                      <strong>₱{cartItemTotals[lineIndex].toFixed(2)}</strong>
                     </div>
                   ))}
                 </div>
@@ -2376,7 +2414,7 @@ export function Storefront({
                 <button
                   className="primary-button"
                   type="button"
-                  disabled={submittingOrder}
+                  disabled={submittingOrder || pendingOrder}
                   onClick={handlePlaceOrder}
                 >
                   {submittingOrder ? "Placing order..." : "Place order"}
@@ -2473,7 +2511,7 @@ export function Storefront({
                 </div>
               )}
               <div className="receipt-lines">
-                {receipt.items.map((item) => (
+                {receipt.items.map((item, itemIndex) => (
                   <div key={item.id} className="items-center gap-2.5">
                     <span className="flex items-center gap-2">
                       <img
@@ -2498,7 +2536,7 @@ export function Storefront({
                         )}
                       </span>
                     </span>
-                    <strong>₱{(item.line_total * (1 + (receipt.subtotal ? receipt.vat_amount / receipt.subtotal : 0))).toFixed(2)}</strong>
+                    <strong>₱{allocateItemTotals(receipt.items.map((entry) => entry.line_total), receipt.vat_amount)[itemIndex].toFixed(2)}</strong>
                   </div>
                 ))}
               </div>
