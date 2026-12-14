@@ -2319,3 +2319,14 @@ footer small {
   color: #c493ad;
   box-shadow: none;
 }
+.password-field { position: relative; }
+.password-field input { padding-right: 48px; }
+.password-field .password-visibility {
+  position: absolute; top: 0; right: 0; width: 44px;
+  height: clamp(38px, 5.2dvh, 45px); min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 12px; background: transparent;
+  color: #9d5b7f; cursor: pointer;
+}
+.password-field .password-visibility:hover { color: #be185d; }
+.password-field .password-visibility:focus-visible { outline: 2px solid #be185d; outline-offset: -3px; }

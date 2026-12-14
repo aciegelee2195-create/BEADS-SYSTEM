@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField"
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import {
   DEFAULT_PRODUCT_IMAGE,
@@ -3001,9 +3002,8 @@ export function Storefront({
                   </button>
                 )}
               </div>
-              <input
+              <PasswordField
                 id="inline-pass"
-                type="password"
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
                 placeholder={

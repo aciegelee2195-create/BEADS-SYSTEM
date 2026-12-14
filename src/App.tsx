@@ -1,3 +1,4 @@
+import { PasswordField } from "./components/PasswordField"
 import { FormEvent, useEffect, useState } from "react"
 import { api, getStoredToken, isAdminRoute, setStoredToken } from "./api"
 import { AdminPortal } from "./components/AdminPortal"
@@ -303,9 +304,8 @@ function CustomerLoginScreen({
                   </button>
                 )}
               </div>
-              <input
+              <PasswordField
                 id="password"
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={
