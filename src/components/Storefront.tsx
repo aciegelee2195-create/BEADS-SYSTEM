@@ -33,10 +33,9 @@ type CartLine = {
 }
 
 const shippingOptions: Record<
-  ShippingMethod,
+  Exclude<ShippingMethod, "Store pickup">,
   { fee: number; estimate: string }
 > = {
-  "Store pickup": { fee: 0, estimate: "Ready in 1–2 business days" },
   "SPX Express": { fee: 85, estimate: "2–5 business days" },
   "J&T Express": { fee: 95, estimate: "2–4 business days" },
   "LBC Express": { fee: 120, estimate: "1–3 business days" },
@@ -235,7 +234,7 @@ export function Storefront({
     bank: "BDO",
     paymentReference: "",
     paymentProof: "",
-    shipping: "SPX Express" as ShippingMethod,
+    shipping: "SPX Express" as Exclude<ShippingMethod, "Store pickup">,
     shippingArea: "" as ShippingArea | "",
   })
   const [profileOpen, setProfileOpen] = useState(false)
@@ -540,7 +539,7 @@ export function Storefront({
   const discountAmount = (pricing || calculateOrderPricing(subtotal, "Luzon")).discount
   const shippingFee = pricing?.shipping ?? 0
   const orderTotal = pricing?.total ?? +(subtotal + vatAmount - discountAmount).toFixed(2)
-  const isPickup = checkoutDetails.shipping === "Store pickup"
+  const isPickup = false
 
   const openCustomizer = (product: Product) => {
     const inBag = cartQtyByProduct[product.id] || 0
@@ -2004,7 +2003,7 @@ export function Storefront({
 
                 <fieldset className="payment-options">
                   <legend>Shipping option</legend>
-                  {(Object.keys(shippingOptions) as ShippingMethod[]).filter((method) => method !== "Store pickup").map(
+                  {(Object.keys(shippingOptions) as Exclude<ShippingMethod, "Store pickup">[]).map(
                     (method) => (
                       <label key={method}>
                         <input
