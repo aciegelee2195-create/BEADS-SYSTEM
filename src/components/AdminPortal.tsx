@@ -2044,7 +2044,6 @@ export function AdminPortal({
                       "Bracelets",
                       "Necklaces",
                       "Charms",
-                      "Bead Mixes",
                     ].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -4768,7 +4767,6 @@ export function AdminPortal({
                       "Bracelets",
                       "Necklaces",
                       "Charms",
-                      "Bead Mixes",
                     ].map((c) => (
                       <option key={c}>{c}</option>
                     ))}

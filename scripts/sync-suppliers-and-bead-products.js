@@ -390,24 +390,6 @@ async function run() {
   // Remove box organizer images/names from id 2, 3, 38 so NO box organizer appears anywhere in the catalog
   const NON_BOX_UPDATES = [
     {
-      id: 2,
-      name: "Pastel Alphabet & Pony Bead Strand",
-      category: "Bead Mixes",
-      image: bucketUrl("bead-mix.jpg"),
-      badge: "Plastic & Acrylic",
-      description:
-        "Made of lightweight pastel plastic & acrylic alphabet and round craft beads.",
-    },
-    {
-      id: 3,
-      name: "Pastel Picnic Acrylic Charm Beads",
-      category: "Bead Mixes",
-      image: bucketUrl("candy-keychain.jpg"),
-      badge: "Plastic & Acrylic",
-      description:
-        "Made of glossy pastel star and flower plastic & acrylic charm beads.",
-    },
-    {
       id: 38,
       name: "Golden Pearl & Shell Strand Necklace",
       category: "Necklaces",

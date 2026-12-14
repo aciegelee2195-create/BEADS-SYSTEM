@@ -1335,6 +1335,10 @@ app.put("/api/auth/profile", requireAuth, async (req, res) => {
 // ============================================================================
 // Products (Finished Beadwork & Clay Crafts)
 // ============================================================================
+function isBeadMix(category) {
+  return String(category || "").trim().toLowerCase() === "bead mixes"
+}
+
 app.get("/api/products", async (_req, res) => {
   try {
     const { data, error } = await supabase
@@ -1344,7 +1348,7 @@ app.get("/api/products", async (_req, res) => {
     if (error) throw error
     const cartSummary = summarizeActiveCarts()
     res.json({
-      products: (data || []).map((p) => normalizeProduct(p, cartSummary)),
+      products: (data || []).filter((p) => !isBeadMix(p.category)).map((p) => normalizeProduct(p, cartSummary)),
     })
   } catch (err) {
     res.status(500).json({ error: err.message || "Failed to load products." })
@@ -1409,6 +1413,7 @@ app.post("/api/products", requireAuth, requireAdmin, async (req, res) => {
         error: "Product name, category, and positive price are required.",
       })
     }
+    if (isBeadMix(category)) return res.status(400).json({ error: "Bead mixes are raw materials, not finished products." })
     const finalSku = sku?.trim() || `ML-${Date.now().toString().slice(-6)}`
     const numericStock = Math.max(0, Number(stock) || 0)
     const numericPrice = Number(price)
@@ -1525,6 +1530,8 @@ app.put("/api/products/:id", requireAuth, requireAdmin, async (req, res) => {
       raw_material_sku,
       status,
     } = req.body || {}
+
+    if (isBeadMix(category ?? existing.category)) return res.status(400).json({ error: "Bead mixes are raw materials, not finished products." })
 
     const nextStock =
       stock !== undefined ? Math.max(0, Number(stock)) : Number(existing.stock)
@@ -2346,6 +2353,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       if (!product) {
         return res.status(404).json({ error: `Product #${pid} not found.` })
       }
+      if (isBeadMix(product.category)) return res.status(400).json({ error: `${product.name} is no longer available as a finished product.` })
       if (Number(product.stock) < totalQty) {
         return res.status(400).json({
           error: `Not enough stock for ${product.name} (${product.stock} left).`,
@@ -2978,7 +2986,7 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (req, res) => {
     const cartSummary = summarizeActiveCarts()
     const normalizedOrders = (rawOrders || []).map((o) => normalizeOrder(o, []))
     const normalizedProducts = (rawProducts || [])
-      .filter((p) => p.status !== "Draft")
+      .filter((p) => p.status !== "Draft" && !isBeadMix(p.category))
       .map((p) => normalizeProduct(p, cartSummary))
     const normalizedMaterials = (rawMaterials || []).map(normalizeMaterial)
 

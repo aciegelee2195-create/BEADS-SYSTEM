@@ -54,7 +54,6 @@ const categories = [
   "Bracelets",
   "Necklaces",
   "Charms",
-  "Bead Mixes",
 ]
 
 const colorPresets = [

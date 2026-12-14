@@ -78,9 +78,7 @@ async function seed() {
   const bucketBase = `${String(process.env.SUPABASE_URL).replace(/\/$/, "")}/storage/v1/object/public/product-images`
 
   const products = [
-    { sku: "ML-BM-001", name: "Blossom Bead Mix", category: "Bead Mixes", price: 185, stock: 34, reorder_level: 10, image: `${bucketBase}/bead-mix.jpg`, badge: "Bestseller", description: "Pastel floral acrylic and glass bead assortment.", status: "Active" },
     { sku: "ML-DK-002", name: "Cherry Pop Letter Kit", category: "DIY Kits", price: 320, stock: 18, reorder_level: 8, image: `${bucketBase}/bead-box.jpg`, badge: "", description: "Alphabet beads, cherry charms, and elastic cord organizer.", status: "Active" },
-    { sku: "ML-BM-003", name: "Pastel Picnic Beads", category: "Bead Mixes", price: 210, stock: 26, reorder_level: 10, image: `${bucketBase}/pastel-beads.jpg`, badge: "New", description: "Soft matte pastel seed and round beads.", status: "Active" },
     { sku: "ML-DK-004", name: "Rainbow Charm Drawer", category: "DIY Kits", price: 460, stock: 12, reorder_level: 6, image: `${bucketBase}/bead-drawer.jpg`, badge: "", description: "Multi-compartment bead and charm craft drawer.", status: "Active" },
     { sku: "ML-BR-005", name: "Pretty in Pink Bracelet", category: "Bracelets", price: 280, stock: 9, reorder_level: 10, image: `${bucketBase}/bracelet.jpg`, badge: "Limited", description: "Hand-strung rose quartz & pearl bead bracelet.", status: "Active" },
     { sku: "ML-CH-006", name: "Sweetheart Charm", category: "Charms", price: 145, stock: 40, reorder_level: 12, image: `${bucketBase}/heart-charm.jpg`, badge: "", description: "Enamel & gold-plated sweetheart pendant charm.", status: "Active" },
