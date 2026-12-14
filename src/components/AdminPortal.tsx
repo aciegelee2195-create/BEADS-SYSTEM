@@ -3954,6 +3954,7 @@ export function AdminPortal({
                       <tr>
                         <th className="table-cell">Name</th>
                         <th className="table-cell">Email</th>
+                        <th className="table-cell">Phone &amp; Address</th>
                         <th className="table-cell">Role &amp; Permissions</th>
                         <th className="table-cell">Status</th>
                         <th className="table-cell">Actions</th>
@@ -3966,6 +3967,7 @@ export function AdminPortal({
                             {u.name}
                           </td>
                           <td className="table-cell">{u.email}</td>
+                          <td className="table-cell"><div>{u.phone || "—"}</div><div className="mt-1 text-[#9d5b7f]">{[u.street, u.barangay, u.city, u.province, u.postal_code].filter(Boolean).join(", ") || "—"}</div></td>
                           <td className="table-cell">
                             <span className="rounded-full bg-[#fde7f3] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#be185d]">
                               {u.role}
@@ -5452,11 +5454,13 @@ export function AdminPortal({
                 try {
                   const name = String(form.get("name")).trim()
                   const email = String(form.get("email")).trim()
+                  const contact = Object.fromEntries(["phone", "street", "barangay", "city", "province", "postal_code"].map((field) => [field, String(form.get(field) || "").trim()]))
                   if (editingStaff) {
-                    await api.updateStaff(editingStaff.id, { name, email, status: String(form.get("status")) })
+                    await api.updateStaff(editingStaff.id, { name, email, status: String(form.get("status")), ...contact })
                   } else await api.createAdminUser({
                     name,
                     email,
+                    ...contact,
                     password: String(form.get("password")),
                     role: "staff",
                   })
@@ -5487,6 +5491,14 @@ export function AdminPortal({
                   required
                 />
               </label>
+              <label className="form-label">Phone Number<input name="phone" type="tel" autoComplete="tel" className="form-input" defaultValue={editingStaff?.phone || ""} placeholder="09171234567" /></label>
+              <label className="form-label">Street / House No.<input name="street" autoComplete="street-address" className="form-input" defaultValue={editingStaff?.street || ""} /></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="form-label">Barangay<input name="barangay" className="form-input" defaultValue={editingStaff?.barangay || ""} /></label>
+                <label className="form-label">City<input name="city" autoComplete="address-level2" className="form-input" defaultValue={editingStaff?.city || ""} /></label>
+                <label className="form-label">Province<input name="province" autoComplete="address-level1" className="form-input" defaultValue={editingStaff?.province || ""} /></label>
+                <label className="form-label">Postal Code<input name="postal_code" autoComplete="postal-code" className="form-input" defaultValue={editingStaff?.postal_code || ""} /></label>
+              </div>
               {editingStaff ? <label className="form-label">Status<select name="status" className="form-input" defaultValue={editingStaff.status}><option>Active</option><option>Inactive</option></select></label> : <div>
                 <label className="form-label" htmlFor="staff-temporary-password">Temporary Password</label>
                 <div className="relative">

@@ -335,13 +335,19 @@ export const api = {
     email: string
     password?: string
     role: string
+    phone?: string
+    street?: string
+    barangay?: string
+    city?: string
+    province?: string
+    postal_code?: string
   }) =>
     request<{ user: User }>("/api/admin/users", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  updateStaff: (id: number, payload: { name: string; email: string; status: string }) =>
+  updateStaff: (id: number, payload: { name: string; email: string; status: string; phone?: string; street?: string; barangay?: string; city?: string; province?: string; postal_code?: string }) =>
     request<{ user: User }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
 
   deleteStaff: (id: number) => request<{ deleted: boolean }>(`/api/admin/users/${id}`, { method: "DELETE" }),

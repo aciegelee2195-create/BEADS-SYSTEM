@@ -3196,11 +3196,11 @@ app.get("/api/admin/users", requireAuth, requireAdmin, async (_req, res) => {
     const query = splitReady
       ? supabase
           .from("staff")
-          .select("id, name, email, role, status, avatar, created_at")
+          .select("id, name, email, phone, street, barangay, city, province, postal_code, role, status, avatar, created_at")
           .order("id", { ascending: true })
       : supabase
           .from("users")
-          .select("id, name, email, role, status, avatar, created_at")
+          .select("id, name, email, phone, street, barangay, city, province, postal_code, role, status, avatar, created_at")
           .in("role", ["admin", "staff"])
           .order("id", { ascending: true })
 
@@ -3219,7 +3219,7 @@ app.post(
   requireOwnerAdmin,
   async (req, res) => {
     try {
-      const { name, email, password = "staff123" } = req.body || {}
+      const { name, email, password = "staff123", phone = "", street = "", barangay = "", city = "", province = "", postal_code = "" } = req.body || {}
       if (!name?.trim() || !email?.trim()) {
         return res.status(400).json({ error: "Name and email are required." })
       }
@@ -3236,12 +3236,18 @@ app.post(
         .insert({
           name: name.trim(),
           email: normalizedEmail,
+          phone: String(phone).trim(),
+          street: String(street).trim(),
+          barangay: String(barangay).trim(),
+          city: String(city).trim(),
+          province: String(province).trim(),
+          postal_code: String(postal_code).trim(),
           password_hash: hashPassword(password),
           role: "staff",
           avatar: "/assets/settings-avatar.jpg",
           status: "Active",
         })
-        .select("id, name, email, role, status, avatar, created_at")
+        .select("id, name, email, phone, street, barangay, city, province, postal_code, role, status, avatar, created_at")
         .single()
 
       if (error?.code === "23505") return res.status(409).json({ error: "Email already exists." })
@@ -3268,7 +3274,8 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwnerAdmin, async (req, re
     if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["Active", "Inactive"].includes(status)) return res.status(400).json({ error: "Enter a name, valid email and status." })
     const account = await findAccountByEmail(email)
     if (account.user && (account.table !== table || String(account.user.id) !== String(existing.id))) return res.status(409).json({ error: "Email already exists." })
-    const { data, error } = await supabase.from(table).update({ name, email, status }).eq("id", existing.id).eq("role", "staff").select("id, name, email, role, status, avatar, created_at").maybeSingle()
+    const contact = Object.fromEntries(["phone", "street", "barangay", "city", "province", "postal_code"].filter((field) => req.body?.[field] !== undefined).map((field) => [field, String(req.body[field] || "").trim()]))
+    const { data, error } = await supabase.from(table).update({ name, email, status, ...contact }).eq("id", existing.id).eq("role", "staff").select("id, name, email, phone, street, barangay, city, province, postal_code, role, status, avatar, created_at").maybeSingle()
     if (error?.code === "23505") return res.status(409).json({ error: "Email already exists." })
     if (error) throw error
     if (!data) return res.status(409).json({ error: "Staff account changed. Refresh and try again." })
