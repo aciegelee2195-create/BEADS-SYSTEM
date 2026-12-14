@@ -9,6 +9,7 @@ import {
 } from "../api"
 import { GlassPagination } from "./GlassPagination"
 import { DeliveryProgress } from "./DeliveryProgress"
+import { calculateOrderPricing, SHIPPING_BY_AREA, type ShippingArea } from "../pricing.js"
 import {
   CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
@@ -235,6 +236,7 @@ export function Storefront({
     paymentReference: "",
     paymentProof: "",
     shipping: "SPX Express" as ShippingMethod,
+    shippingArea: "" as ShippingArea | "",
   })
   const [profileOpen, setProfileOpen] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
@@ -534,9 +536,10 @@ export function Storefront({
     .reduce((sum, line) => sum + line.lineTotal, 0)
     .toFixed(2)
   const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
-  const shippingFee =
-    subtotal >= 1000 ? 0 : shippingOptions[checkoutDetails.shipping].fee
-  const orderTotal = +(subtotal + vatAmount + shippingFee).toFixed(2)
+  const pricing = checkoutDetails.shippingArea ? calculateOrderPricing(subtotal, checkoutDetails.shippingArea) : null
+  const discountAmount = (pricing || calculateOrderPricing(subtotal, "Luzon")).discount
+  const shippingFee = pricing?.shipping ?? 0
+  const orderTotal = pricing?.total ?? +(subtotal + vatAmount - discountAmount).toFixed(2)
   const isPickup = checkoutDetails.shipping === "Store pickup"
 
   const openCustomizer = (product: Product) => {
@@ -656,6 +659,7 @@ export function Storefront({
       setAuthModalOpen(true)
       return
     }
+    if (!checkoutDetails.shippingArea) { setCheckoutError("Select Luzon, Visayas, or Mindanao for your delivery address."); return }
     setSubmittingOrder(true)
     setCheckoutError("")
     try {
@@ -685,6 +689,7 @@ export function Storefront({
         customer_name: checkoutDetails.name,
         customer_phone: checkoutDetails.phone,
         shipping_method: checkoutDetails.shipping,
+        shipping_area: checkoutDetails.shippingArea,
         shipping_address: shippingAddress,
         delivery_notes: checkoutDetails.landmark,
         address_parts: {
@@ -862,7 +867,7 @@ export function Storefront({
   return (
     <div className="store-page">
       <div className="announcement">
-        Handmade Custom Beadwork (Plastic &amp; Acrylic · Glass · Wood · Natural &amp; Organic: Coconut Shell, Seeds, Bamboo &amp; Pearls) · Free shipping over ₱1,000
+        Handmade Custom Beadwork (Plastic &amp; Acrylic · Glass · Wood · Natural &amp; Organic: Coconut Shell, Seeds, Bamboo &amp; Pearls) · 5% off orders of ₱1,000 or more
       </div>
       <header className="site-header">
         <button
@@ -1528,11 +1533,12 @@ export function Storefront({
                     <span>Items</span>
                     <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
                   </div>
+                  {discountAmount > 0 && <div><span>5% discount</span><strong>−₱{discountAmount.toFixed(2)}</strong></div>}
                   <div className="mt-1 border-t border-[#f8cce0] pt-2">
                     <span>Total (excl. shipping)</span>
-                    <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
+                    <strong>₱{(subtotal + vatAmount - discountAmount).toFixed(2)}</strong>
                   </div>
-                  <p>Shipping is calculated at checkout (free at ₱1,000+ subtotal).</p>
+                  <p>Shipping is calculated by delivery area at checkout. Orders of ₱1,000 or more receive 5% off items.</p>
                   <button
                     className="primary-button"
                     type="button"
@@ -2017,9 +2023,7 @@ export function Storefront({
                           <strong>{method}</strong>
                           <small>
                             {shippingOptions[method].estimate}
-                            {shippingOptions[method].fee && subtotal < 1000
-                              ? ` · ₱${shippingOptions[method].fee}`
-                              : " · Free"}
+                            {" · Shipping based on delivery area"}
                           </small>
                         </span>
                       </label>
@@ -2054,6 +2058,11 @@ export function Storefront({
                       placeholder="e.g. Brgy. San Antonio"
                       required
                     />
+                    <label htmlFor="checkout-area">Island group</label>
+                    <select id="checkout-area" value={checkoutDetails.shippingArea} required onChange={(event) => setCheckoutDetails({ ...checkoutDetails, shippingArea: event.target.value as ShippingArea | "" })}>
+                      <option value="">Select your delivery area</option>
+                      {(Object.keys(SHIPPING_BY_AREA) as ShippingArea[]).map((area) => <option key={area} value={area}>{area} — ₱{SHIPPING_BY_AREA[area]}</option>)}
+                    </select>
                     <div className="checkout-field-row">
                       <div>
                         <label htmlFor="checkout-city">City</label>
@@ -2268,8 +2277,9 @@ export function Storefront({
                     </span>
                     <small>
                       Shipping{" "}
-                      {shippingFee ? `₱${shippingFee.toFixed(2)}` : "Free"}
+                      {pricing ? `₱${shippingFee.toFixed(2)}` : "Select delivery area"}
                     </small>
+                    {discountAmount > 0 && <small>5% discount: −₱{discountAmount.toFixed(2)}</small>}
                   </div>
                   <strong>₱{orderTotal.toFixed(2)}</strong>
                 </div>
@@ -2350,9 +2360,13 @@ export function Storefront({
                     <strong>₱{(subtotal + vatAmount).toFixed(2)}</strong>
                   </div>
                   <div className="flex justify-between text-[#7c385e]">
+                    <span>5% discount</span>
+                    <strong>−₱{discountAmount.toFixed(2)}</strong>
+                  </div>
+                  <div className="flex justify-between text-[#7c385e]">
                     <span>Shipping ({checkoutDetails.shipping})</span>
                     <strong>
-                      {shippingFee ? `₱${shippingFee.toFixed(2)}` : "Free"}
+                      {pricing ? `₱${shippingFee.toFixed(2)}` : "Select delivery area"}
                     </strong>
                   </div>
                   <div className="flex justify-between border-t border-[#f5bfd8] pt-2 text-sm font-bold text-[#4a1936]">
@@ -2492,8 +2506,9 @@ export function Storefront({
               <div className="receipt-summary">
                 <div>
                   <span>Items</span>
-                  <strong>₱{(receipt.total - receipt.shipping_fee).toFixed(2)}</strong>
+                  <strong>₱{(receipt.total - receipt.shipping_fee + (receipt.discount_amount || 0)).toFixed(2)}</strong>
                 </div>
+                {(receipt.discount_amount || 0) > 0 && <div><span>5% discount</span><strong>−₱{receipt.discount_amount!.toFixed(2)}</strong></div>}
                 <div>
                   <span>Shipping · {receipt.shipping_method}</span>
                   <strong>

@@ -204,6 +204,8 @@ export type Order = {
   subtotal: number
   vat_rate: number
   vat_amount: number
+  discount_amount?: number
+  shipping_area?: string
   shipping_fee: number
   total: number
   placed_at: string

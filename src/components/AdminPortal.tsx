@@ -4224,24 +4224,11 @@ export function AdminPortal({
                         <option>SPX Express</option>
                         <option>J&amp;T Express</option>
                         <option>LBC Express</option>
-                        <option>Store pickup</option>
                       </select>
                     </label>
-                    <label className="form-label">
-                      Free Shipping Threshold (₱)
-                      <input
-                        type="number"
-                        min="0"
-                        className="form-input h-11"
-                        value={systemSettings.freeShippingThreshold}
-                        onChange={(e) =>
-                          setSystemSettings((s: typeof systemSettings) => ({
-                            ...s,
-                            freeShippingThreshold: Number(e.target.value),
-                          }))
-                        }
-                      />
-                    </label>
+                    <div className="form-label">Shipping rates
+                      <p className="mt-1 rounded-xl bg-[#fff5fa] px-3 py-2 text-xs font-semibold text-[#6b274e]">Luzon ₱55 · Visayas ₱85 · Mindanao ₱100</p>
+                    </div>
                     <label className="form-label">
                       Default Low-Stock Alert Level (Min 10)
                       <input

@@ -268,6 +268,7 @@ export const api = {
     customer_name: string
     customer_phone: string
     shipping_method: ShippingMethod
+    shipping_area: "Luzon" | "Visayas" | "Mindanao"
     shipping_address: string
     delivery_notes?: string
     address_parts?: {

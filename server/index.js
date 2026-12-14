@@ -9,6 +9,7 @@ import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
 import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress, orderStatusForDelivery } from "./delivery.js"
 import { createTransactionSync, expectedOrderStatus } from "./transaction-sync.js"
 import { findLinkedMaterial } from "./material-match.js"
+import { calculateOrderPricing } from "../src/pricing.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
@@ -821,6 +822,8 @@ function normalizeOrder(o, items = []) {
     subtotal,
     vat_rate,
     vat_amount,
+    discount_amount: Number(meta?.discount_amount || 0),
+    shipping_area: meta?.shipping_area || "",
     shipping_fee,
     total,
     items: items.map((i, idx) => {
@@ -2294,6 +2297,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       customer_phone,
       shipping_method,
       shipping_address,
+      shipping_area,
       delivery_notes = "",
       payment_method,
       bank_name = "",
@@ -2313,6 +2317,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     if (!(shipping_method in SHIPPING_FEES) || shipping_method === "Store pickup") {
       return res.status(400).json({ error: "Invalid shipping method." })
     }
+    if (!["Luzon", "Visayas", "Mindanao"].includes(shipping_area)) return res.status(400).json({ error: "Select Luzon, Visayas or Mindanao for the delivery address." })
     if (!["GCash", "Cash on delivery", "Bank transfer"].includes(payment_method)) {
       return res.status(400).json({ error: "Invalid payment method." })
     }
@@ -2390,9 +2395,10 @@ app.post("/api/orders", requireAuth, async (req, res) => {
     const orderOrg = normalizeOrgName(
       org_name || resolvedItems[0]?.spec?.branch || STUDIO_BRANCHES[0],
     )
-    const vatAmount = +(subtotal * VAT_RATE).toFixed(2)
-    const shippingFee = subtotal >= 1000 ? 0 : SHIPPING_FEES[shipping_method]
-    const total = +(subtotal + vatAmount + shippingFee).toFixed(2)
+    const pricing = calculateOrderPricing(subtotal, shipping_area)
+    const vatAmount = pricing.vat
+    const shippingFee = pricing.shipping
+    const total = pricing.total
 
     const paymentStatus =
       payment_method === "Cash on delivery"
@@ -2422,6 +2428,8 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       delivery_history: [{ stage: "Order Placed", timestamp: new Date().toISOString() }],
       vat_rate: 12,
       vat_amount: vatAmount,
+      discount_amount: pricing.discount,
+      shipping_area,
       org_name: orderOrg,
       item_specs: resolvedItems.map((it) => ({
         product_id: it.product.id,
