@@ -1,3 +1,4 @@
+import { isCompletedSale } from "../sales.js"
 import { subscribeLiveStream } from "../live-stream.js"
 import { matchesDateRange } from "../report-dates.js"
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react"
@@ -1068,7 +1069,7 @@ export function AdminPortal({
       "Cash on delivery": { count: 0, total: 0, vat: 0 },
     }
     for (const o of reportOrders) {
-      if (o.order_status === "Cancelled") continue
+      if (!isCompletedSale(o)) continue
       if (!map[o.payment_method]) {
         map[o.payment_method] = { count: 0, total: 0, vat: 0 }
       }
@@ -1080,7 +1081,7 @@ export function AdminPortal({
   }, [reportOrders])
 
   const reportAnalytics = useMemo(() => {
-    const validOrders = reportOrders.filter((o) => o.order_status !== "Cancelled")
+    const validOrders = reportOrders.filter(isCompletedSale)
     const cancelledOrders = reportOrders.filter(
       (o) => o.order_status === "Cancelled",
     )
@@ -1105,7 +1106,7 @@ export function AdminPortal({
     )
     const avgOrderValue = validOrders.length ? netRevenue / validOrders.length : 0
     const completedCount = reportOrders.filter(
-      (o) => o.order_status === "Completed" || o.order_status === "Shipped",
+      isCompletedSale,
     ).length
 
     // Group trend chart by Year (when All Years) or by Month (when specific year)
@@ -1668,7 +1669,7 @@ export function AdminPortal({
                 <div className="panel p-5">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold text-[#9d5b7f]">
-                      12% VAT Collected &amp; Active Orders
+                      VAT from Completed Orders
                     </p>
                     <span className="rounded bg-[#fde7f3] px-1.5 py-0.5 text-[9px] font-bold text-[#be185d]">
                       Fact: 12% VAT
@@ -3548,7 +3549,7 @@ export function AdminPortal({
                           : reportRange === "custom" ? "Monthly Sales Revenue Trend (custom dates)" : `Monthly Sales Revenue Trend (${reportRange})`}
                       </h2>
                       <p className="text-[11px] text-[#9d5b7f]">
-                        Gross sales &amp; 12% VAT (excluding cancelled orders)
+                        Gross sales &amp; VAT from completed orders
                       </p>
                     </div>
                     <span className="rounded-full bg-[#fff5fa] px-3 py-1 text-[11px] font-bold text-[#be185d]">

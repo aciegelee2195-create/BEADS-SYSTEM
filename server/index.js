@@ -1,3 +1,4 @@
+import { isCompletedSale } from "../src/sales.js"
 import "dotenv/config"
 import fs from "node:fs"
 import path from "node:path"
@@ -2999,7 +3000,7 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (req, res) => {
 
     const branchSummaries = branches.map((orgName) => {
       const bOrders = normalizedOrders.filter(
-        (o) => o.org_name === orgName && o.order_status !== "Cancelled",
+        (o) => o.org_name === orgName && isCompletedSale(o),
       )
       const bProds = normalizedProducts.filter((p) => p.org_name === orgName)
       const bMats = normalizedMaterials.filter((m) => m.org_name === orgName)
@@ -3024,9 +3025,7 @@ app.get("/api/admin/dashboard", requireAuth, requireAdmin, async (req, res) => {
       ? normalizedMaterials.filter((m) => m.org_name === selectedOrg)
       : normalizedMaterials
 
-    const activeSalesOrders = scopedOrders.filter(
-      (o) => o.order_status !== "Cancelled",
-    )
+    const activeSalesOrders = scopedOrders.filter(isCompletedSale)
     const totalSales = +activeSalesOrders
       .reduce((sum, o) => sum + o.total, 0)
       .toFixed(2)
