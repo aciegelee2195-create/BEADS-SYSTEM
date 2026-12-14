@@ -402,34 +402,28 @@ async function loadMetadataMaps() {
 }
 
 async function saveProductSpecsMap() {
-  try {
     await ensureDataBucket()
     const buf = Buffer.from(JSON.stringify(productSpecsCache, null, 2), "utf8")
-    await supabase.storage.from(DATA_BUCKET).upload(PRODUCT_SPECS_OBJECT, buf, {
+    const { error } = await supabase.storage.from(DATA_BUCKET).upload(PRODUCT_SPECS_OBJECT, buf, {
       contentType: "application/json",
       upsert: true,
     })
-  } catch {
-    // ignore
-  }
+    if (error) throw error
 }
 
 async function saveMaterialBranchesMap() {
-  try {
     await ensureDataBucket()
     const buf = Buffer.from(
       JSON.stringify(materialBranchesCache, null, 2),
       "utf8",
     )
-    await supabase.storage
+    const { error } = await supabase.storage
       .from(DATA_BUCKET)
       .upload(MATERIAL_BRANCHES_OBJECT, buf, {
         contentType: "application/json",
         upsert: true,
       })
-  } catch {
-    // ignore
-  }
+    if (error) throw error
 }
 
 loadMetadataMaps()
