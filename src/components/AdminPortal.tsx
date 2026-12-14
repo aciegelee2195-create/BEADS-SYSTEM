@@ -4367,7 +4367,7 @@ export function AdminPortal({
             <div className="flex items-start justify-between border-b border-[#fce4f1] pb-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#ec4899]">
-                  Official 12% VAT Receipt
+                  Official Order Receipt
                 </p>
                 <h2 className="text-xl font-bold text-[#4a1936]">
                   {selectedOrder.order_number}
@@ -4512,7 +4512,7 @@ export function AdminPortal({
                   </span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-[#4a1936]">
-                  <span>Total (VAT Inclusive)</span>
+                  <span>Total</span>
                   <span>₱{selectedOrder.total.toFixed(2)}</span>
                 </div>
               </div>

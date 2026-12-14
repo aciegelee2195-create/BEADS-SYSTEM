@@ -9,9 +9,9 @@ test("charges the correct shipping fee for each island group", () => {
 })
 
 test("applies five percent at the displayed 1000-peso threshold", () => {
-  assert.equal(calculateOrderPricing(892.85, "Luzon").discount, 0)
-  assert.deepEqual(calculateOrderPricing(1000, "Visayas"), { vat: 120, items: 1120, discount: 56, shipping: 85, total: 1149 })
-  assert.equal(calculateOrderPricing(892.86, "Mindanao").discount, 50)
+  assert.equal(calculateOrderPricing(999.99, "Luzon").discount, 0)
+  assert.deepEqual(calculateOrderPricing(1000, "Visayas"), { vat: 0, items: 1000, discount: 50, shipping: 85, total: 1035 })
+  assert.equal(calculateOrderPricing(1000, "Mindanao").discount, 50)
 })
 
 test("rejects missing or unknown delivery areas", () => {

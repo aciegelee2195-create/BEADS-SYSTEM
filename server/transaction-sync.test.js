@@ -149,3 +149,11 @@ test("an admin correction to a completed order remains saved on subsequent refre
   assert.equal((await sync.reconcile()).unchanged, 1)
   assert.equal(db.tables.orders[0].order_status, "Processing")
 })
+
+
+test("new tax-free orders stay tax-free in the transaction database", () => {
+  const tx = transactionFromOrder({ ...order, total: 105, admin_notes: '[[META:{"vat_amount":0,"vat_rate":0,"discount_amount":5}]]' }, items)
+  assert.equal(tx.tax_rate, 0)
+  assert.equal(tx.tax_amount, 0)
+  assert.equal(tx.amount, 105)
+})

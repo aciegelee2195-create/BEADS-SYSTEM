@@ -14,7 +14,6 @@ import { BAG_STORAGE_KEY, readSavedBag, saveBag } from "../bag-storage.js"
 import {
   CANONICAL_ORG,
   CUSTOM_MATERIAL_OPTIONS,
-  VAT_RATE,
   type Order,
   type OrderStatus,
   type PaymentMethod,
@@ -1132,7 +1131,7 @@ export function Storefront({
                           </p>
                         </div>
                         <div className="text-right">
-                          <strong>₱{(product.price * (1 + VAT_RATE)).toFixed(2)}</strong>
+                          <strong>₱{product.price.toFixed(2)}</strong>
                         </div>
                       </div>
                     </article>
@@ -1343,7 +1342,7 @@ export function Storefront({
                         </small>
                         <small className="text-[10.5px] font-semibold text-[#be185d]">
                           {opt.priceDelta > 0
-                            ? `+₱${(opt.priceDelta * (1 + VAT_RATE)).toFixed(2)} material upgrade`
+                            ? `+₱${opt.priceDelta.toFixed(2)} material upgrade`
                             : "Included in base price"}
                         </small>
                       </span>
@@ -1428,7 +1427,7 @@ export function Storefront({
                   <span>
                     Unit Price: ₱
                     {(
-                      (customizingProduct.price + activeMaterialOption.priceDelta) * (1 + VAT_RATE)
+                      customizingProduct.price + activeMaterialOption.priceDelta
                     ).toFixed(2)}{" "}
                     × {customQty}
                   </span>
@@ -1438,7 +1437,7 @@ export function Storefront({
                   {(
                     (customizingProduct.price +
                       activeMaterialOption.priceDelta) *
-                    customQty * (1 + VAT_RATE)
+                    customQty
                   ).toFixed(2)}
                 </strong>
               </div>

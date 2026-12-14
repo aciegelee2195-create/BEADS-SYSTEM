@@ -798,7 +798,7 @@ function normalizeOrder(o, items = []) {
   const subtotal = Number(o.subtotal || 0)
   const shipping_fee = Number(o.shipping_fee || 0)
   const total = Number(o.total || 0)
-  const vat_rate = Number(meta?.vat_rate || 12)
+  const vat_rate = Number(meta?.vat_rate ?? 12)
   let vat_amount =
     meta?.vat_amount !== undefined ? Number(meta.vat_amount) : undefined
   if (vat_amount === undefined || Number.isNaN(vat_amount)) {
@@ -2426,7 +2426,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
       delivery_progress: "Order Placed",
       delivery_updated_at: new Date().toISOString(),
       delivery_history: [{ stage: "Order Placed", timestamp: new Date().toISOString() }],
-      vat_rate: 12,
+      vat_rate: 0,
       vat_amount: vatAmount,
       discount_amount: pricing.discount,
       shipping_area,
