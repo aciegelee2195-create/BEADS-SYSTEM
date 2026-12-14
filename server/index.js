@@ -8,6 +8,7 @@ import { supabase, isSupabaseConfigured } from "./supabase.js"
 import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.js"
 import { DELIVERY_STAGES, getDeliveryProgress, withDeliveryProgress, orderStatusForDelivery } from "./delivery.js"
 import { createTransactionSync, expectedOrderStatus } from "./transaction-sync.js"
+import { findLinkedMaterial } from "./material-match.js"
 import {
   ensureProductBucket,
   getProductBucketPublicUrl,
@@ -893,43 +894,7 @@ async function adjustLinkedRawMaterialStock(materialHint, skuHint, orgName, delt
     const { data: allMats } = await supabase.from("materials").select("*")
     if (!allMats || allMats.length === 0) return null
 
-    const hint = String(materialHint || "").toLowerCase()
-    let target = null
-    if (skuHint) {
-      target = allMats.find((m) => m.sku === skuHint)
-    }
-    if (!target && hint) {
-      const keywords = [
-        ["wood", "wood"],
-        ["plastic", "plastic"],
-        ["recycl", "recycl"],
-        ["metal", "metal"],
-        ["natural", "natural"],
-        ["organic", "organic"],
-        ["acrylic", "acrylic"],
-        ["glass", "glass"],
-      ]
-      for (const [trigger, matchWord] of keywords) {
-        if (hint.includes(trigger)) {
-          target =
-            allMats.find(
-              (m) =>
-                normalizeOrgName(m.org_name) === normalizeOrgName(orgName) &&
-                `${m.name} ${m.category}`.toLowerCase().includes(matchWord),
-            ) ||
-            allMats.find((m) =>
-              `${m.name} ${m.category}`.toLowerCase().includes(matchWord),
-            )
-          if (target) break
-        }
-      }
-    }
-    if (!target) {
-      target =
-        allMats.find(
-          (m) => normalizeOrgName(m.org_name) === normalizeOrgName(orgName),
-        ) || allMats[0]
-    }
+    const target = findLinkedMaterial(allMats, skuHint)
     if (!target) return null
 
     const nextStock = Math.max(0, Number(target.stock || 0) + Number(deltaUnits))
